@@ -68,8 +68,13 @@
   text-transform: uppercase;
 }
 
-.device-output { position: relative; min-width: 0; }
-.device-output:has(.device-check) > button { padding-inline-end: 54px; }
+.device-output {
+  position: relative;
+  min-width: 0;
+}
+.device-output:has(.device-check) > button {
+  padding-inline-end: 54px;
+}
 .device-check {
   position: absolute;
   inset-block: 0;
@@ -104,4 +109,7 @@
   transform: translateY(-1px) rotate(45deg);
   pointer-events: none;
 }
-.device-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.device-check input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

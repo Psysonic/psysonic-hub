@@ -16,8 +16,12 @@ export function DeviceTile({ device }: { device: Device }) {
       </button>
       {device.groupCapable && (
         <label className="device-check">
-          <input type="checkbox" aria-label={device.name} checked={selected}
-            onChange={event => hub.send({ t: 'group-output', to: device.id, enabled: event.target.checked })} />
+          <input
+            type="checkbox"
+            aria-label={device.name}
+            checked={selected}
+            onChange={(event) => hub.send({ t: 'group-output', to: device.id, enabled: event.target.checked })}
+          />
         </label>
       )}
     </div>
