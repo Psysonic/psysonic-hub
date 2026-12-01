@@ -232,7 +232,7 @@ wss.on('connection', (ws, req) => {
       }
       if (typeof m.deviceId !== 'string' || !/^[\w-]{4,64}$/.test(m.deviceId)) return ws.close(4006, 'bad deviceId');
       const kind = !byToken ? 'web' : m.kind; // a session login is always a web remote
-      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, server: m.server });
+      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, groupCapable: m.groupCapable === true, server: m.server });
       if (joined.error) return ws.close(4007, joined.error);
       clearTimeout(helloTimer);
       id = m.deviceId;
@@ -247,6 +247,9 @@ wss.on('connection', (ws, req) => {
         case 'state': // players only
           if (remoteOnly || !m.state || typeof m.state !== 'object') return;
           return hub.reportState(id, m.state);
+        case 'group-output':
+          if (typeof m.enabled === 'boolean') hub.selectOutput(String(m.to), m.enabled, id);
+          return;
         case 'command':
           return void hub.command(m.to as string, m.action, m.args, id);
         case 'transfer': {

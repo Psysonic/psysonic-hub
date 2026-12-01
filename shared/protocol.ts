@@ -11,6 +11,8 @@ export interface Device {
   name: string;
   kind: DeviceKind;
   active: boolean;
+  follower?: boolean;
+  groupCapable?: boolean;
   server: string[];
 }
 

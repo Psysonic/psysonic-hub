@@ -76,6 +76,8 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
 
   const devices = new Map<string, DeviceEntry>();
   let lastState: RelayedState | null = null; // state reported by the active device
+  const followers = new Set<string>();
+  const capable = new Set<string>();
   let activeId: string | null = null;
   let pending: PendingTransfer | null = null; // in-flight transfer
   let lastTakeover: { to: string; by: string } | null = null; // the transfer that was just handed to a device
@@ -167,7 +169,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   // ---- helpers ----
   const send = (ws: WebSocket, msg: unknown) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const deviceList = (): Device[] =>
-    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, server: d.server }));
+    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), server: d.server }));
   /** Can these two devices share a queue? (same music server + account, when both say which) */
   const compatible = (aId: string, bId: string) => !serverCheck || serversMatch(devices.get(aId)?.server, devices.get(bId)?.server);
   const notify = (id: string, msg: unknown) => { const d = devices.get(id); if (d) send(d.ws, msg); };
@@ -182,9 +184,11 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   };
 
   // ---- devices ----
-  function join(id: string, { ws, name, kind, server }: { ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
+  function join(id: string, { ws, name, kind, server, groupCapable }: { groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
+    followers.delete(id);
+    if (groupCapable && kind !== 'web') capable.add(id); else capable.delete(id);
     devices.set(id, {
       ws,
       name: String(name || 'Unknown').slice(0, 40),
@@ -206,12 +210,16 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const d = devices.get(id);
     if (!d) return;
     d.server = cleanServerKeys(server);
+    for (const member of followers) if (activeId && !compatible(activeId, member)) removeFollower(member);
     announceDevices();
   }
 
   /** Returns true when the device really left (not when an old connection of it closes). */
   function leave(id: string, ws: WebSocket): boolean {
     if (devices.get(id)?.ws !== ws) return false;
+    followers.delete(id);
+    capable.delete(id);
+    if (activeId === id && followers.size) selectOutput(id, false, id);
     devices.delete(id);
     if (pending?.prevId === id) pending.finish(); // the playing device vanished mid-handoff: nothing left to wait for
     if (activeId === id) {
@@ -230,6 +238,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
 
   // ---- playback state ----
   function reportState(id: string, rawState: unknown) {
+    if (followers.has(id)) return;
     const state = cleanState(rawState);
     if (!state) return;
     const playing = !!state.playing;
@@ -238,6 +247,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     // Only one device plays at a time: a device that starts playing becomes the
     // active one and the previously active device is told to pause.
     if (playing && activeId && activeId !== id) {
+      clearFollowers();
       const old = devices.get(activeId);
       if (old) send(old.ws, { t: 'command', from: 'hub', action: 'pause', args: null });
     }
@@ -269,8 +279,48 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   const serverKeys = (id: string): string[] => devices.get(id)?.server ?? [];
   const isPlayer = (id: string) => (devices.get(id)?.kind ?? 'web') !== 'web';
 
+  function removeFollower(id: string) {
+    followers.delete(id);
+    notify(id, { t: 'group-stop' });
+  }
+
+  function clearFollowers() {
+    for (const id of followers) removeFollower(id);
+  }
+
+  function selectOutput(id: string, enabled: boolean, by: string) {
+    if (!isPlayer(id) || pending) return;
+    if (!activeId && enabled) return void transfer(id, by);
+    if (!activeId) return;
+    if (id === activeId && !enabled) {
+      const next = followers.values().next().value;
+      if (next) {
+        followers.delete(next);
+        notify(next, { t: 'group-promote' });
+        activeId = next;
+        if (lastState) lastState = { ...lastState, from: next };
+      } else {
+        activeId = null;
+        if (lastState) lastState = { ...lastState, playing: false, ts: Date.now() };
+      }
+      command(id, 'pause', null, by);
+    } else if (enabled && id !== activeId && capable.has(id) && compatible(activeId, id)) {
+      followers.add(id);
+    } else if (!enabled && followers.has(id)) {
+      removeFollower(id);
+    }
+    announceDevices();
+    if (lastState) {
+      const now = Date.now();
+      const elapsed = lastState.playing ? (now - lastState.ts) / 1000 : 0;
+      lastState = { ...lastState, ts: now, positionSec: (lastState.positionSec ?? 0) + elapsed };
+      broadcast({ t: 'state', state: lastState }, activeId ?? undefined);
+    }
+  }
+
   function command(toId: string, action: unknown, args: unknown, fromId: string) {
-    const t = devices.get(toId);
+    const target = followers.has(toId) && activeId ? activeId : toId;
+    const t = devices.get(target);
     if (!t || typeof action !== 'string' || action.length > 40) return false;
     send(t.ws, { t: 'command', from: fromId, action, args: cleanArgs(args) });
     return true;
@@ -295,6 +345,12 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (sourceId && sourceId !== toId && devices.has(sourceId) && !compatible(sourceId, toId)) {
       return { error: 'server_mismatch' };
     }
+    if (!fresh && !pending && activeId === toId) {
+      clearFollowers();
+      announceDevices();
+      return { ok: true };
+    }
+    clearFollowers();
     if (pending) clearTimeout(pending.timer);
     const prevId = activeId && activeId !== toId && devices.has(activeId) ? activeId : null;
     const wasPlaying = !!(prevId && lastState?.from === prevId && lastState.playing);
@@ -534,7 +590,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
 
   return {
     events, CATALOG, deviceList, broadcast, send,
-    join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
+    selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover,
     snapshot, apiCommand, apiTransfer, resolveDevice,
     relaySettings: (cat: string, value: unknown, fromId: string) => broadcast({ t: 'settings', category: cat, value }, fromId),
