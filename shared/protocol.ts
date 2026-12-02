@@ -13,6 +13,7 @@ export interface Device {
   active: boolean;
   follower?: boolean;
   groupCapable?: boolean;
+  castFrom?: string;
   server: string[];
 }
 

@@ -16,6 +16,7 @@ type Json = Record<string, unknown>;
 type CleanArgs = Record<string, unknown> | null;
 
 interface DeviceEntry {
+  castFrom?: string;
   ws: WebSocket;
   name: string;
   kind: DeviceKind;
@@ -169,7 +170,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   // ---- helpers ----
   const send = (ws: WebSocket, msg: unknown) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const deviceList = (): Device[] =>
-    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), server: d.server }));
+    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), castFrom: d.castFrom, server: d.server }));
   /** Can these two devices share a queue? (same music server + account, when both say which) */
   const compatible = (aId: string, bId: string) => !serverCheck || serversMatch(devices.get(aId)?.server, devices.get(bId)?.server);
   const notify = (id: string, msg: unknown) => { const d = devices.get(id); if (d) send(d.ws, msg); };
@@ -184,12 +185,13 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   };
 
   // ---- devices ----
-  function join(id: string, { ws, name, kind, server, groupCapable }: { groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
+  function join(id: string, { ws, name, kind, server, groupCapable, castFrom }: { castFrom?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
     followers.delete(id);
-    if (groupCapable && kind !== 'web') capable.add(id); else capable.delete(id);
+    if (groupCapable && !castFrom && kind !== 'web') capable.add(id); else capable.delete(id);
     devices.set(id, {
+      castFrom: kind === 'phone' && typeof castFrom === 'string' ? castFrom.trim().slice(0, 60) || undefined : undefined,
       ws,
       name: String(name || 'Unknown').slice(0, 40),
       kind: kind === 'phone' || kind === 'web' ? kind : 'desktop',
@@ -284,6 +286,17 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     notify(id, { t: 'group-stop' });
   }
 
+  function castEnded(id: string) {
+    if (!devices.get(id)?.castFrom || activeId !== id) return;
+    if (lastState?.from === id) {
+      lastState = { ...lastState, playing: false, ts: Date.now() };
+      broadcast({ t: 'state', state: lastState });
+    }
+    activeId = null;
+    clearFollowers();
+    announceDevices();
+  }
+
   function clearFollowers() {
     for (const id of followers) removeFollower(id);
   }
@@ -370,7 +383,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       pending = null;
       const t = devices.get(toId);
       if (!t) return;
-      activeId = toId;
+      activeId = t.castFrom ? null : toId;
       lastTakeover = { to: toId, by: byId };
       send(t.ws, {
         t: 'takeover', from: byId, state: lastState, fresh,
@@ -590,7 +603,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
 
   return {
     events, CATALOG, deviceList, broadcast, send,
-    selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
+    castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover,
     snapshot, apiCommand, apiTransfer, resolveDevice,
     relaySettings: (cat: string, value: unknown, fromId: string) => broadcast({ t: 'settings', category: cat, value }, fromId),

@@ -1,17 +1,28 @@
-import { Monitor, Smartphone } from 'lucide-react';
+import { Cast, Monitor, Smartphone } from 'lucide-react';
 
 import { hub } from '../../hub/HubConnection.ts';
 import type { Device } from '../../types.ts';
 
+function OutputIcon({ device }: { device: Device }) {
+  if (device.castFrom) return <Cast />;
+  return device.kind === 'phone' ? <Smartphone /> : <Monitor />;
+}
+
 /** A player; tapping one that is not playing moves playback there. */
 export function DeviceTile({ device }: { device: Device }) {
   const selected = device.active || !!device.follower;
-  const Icon = device.kind === 'phone' ? Smartphone : Monitor;
+  const source = selected && device.castFrom ? `Casting from ${device.castFrom}` : undefined;
 
   return (
     <div className="device-output">
-      <button className={selected ? 'dev active' : 'dev'} type="button" onClick={() => hub.transfer(device.id)}>
-        <Icon />
+      <button
+        className={selected ? 'dev active' : 'dev'}
+        type="button"
+        title={source}
+        onClick={() => hub.transfer(device.id)}
+      >
+        <OutputIcon device={device} />
+        {source && <span className="cast-source">{source}</span>}
         <span className="name">{device.name}</span>
       </button>
       {device.groupCapable && (
