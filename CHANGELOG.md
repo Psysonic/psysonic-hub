@@ -6,6 +6,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- The Docker image moved to `ghcr.io/psysonic/psysonic-hub`. If you run the hub, change `image:` in your `compose.yaml` to `ghcr.io/psysonic/psysonic-hub:0.4`.
 - Server keys (how the hub tells whether two devices use the same music server and account) are now salted with the hub's device token and hashed slowly, so a key no longer gives away the server address or the user name. Devices need a Psysonic version that uses the new keys; a device on an older version counts as a different server until it is updated.
 - Release images are tagged `X.Y.Z`, `X.Y` and `latest`; builds of the main branch are tagged `main`.
 - Every release now comes with release notes on GitHub.
