@@ -11,16 +11,27 @@ interface Props {
   id?: string;
   onInput: (value: number) => void;
   onCommit: (value: number) => void;
+  onCancel: () => void;
 }
 
 /** A range input whose filled part follows the value (`onCommit` fires on release). */
-export function RangeSlider({ value, min = 0, max, step, label, id, onInput, onCommit }: Props) {
+export function RangeSlider({ value, min = 0, max, step, label, id, onInput, onCommit, onCancel }: Props) {
   const ref = useRef<HTMLInputElement>(null);
 
   // Set through the CSSOM: the page's CSP allows no inline style attributes.
   useLayoutEffect(() => {
     ref.current?.style.setProperty('--fill', sliderFill(value, min, max));
   }, [value, min, max]);
+
+  useLayoutEffect(() => {
+    const input = ref.current;
+    if (!input) return;
+    // Native change follows the final input event, including when a touch tap
+    // produces that input after pointerup.
+    const commit = () => onCommit(input.valueAsNumber);
+    input.addEventListener('change', commit);
+    return () => input.removeEventListener('change', commit);
+  }, [onCommit]);
 
   return (
     <input
@@ -32,9 +43,9 @@ export function RangeSlider({ value, min = 0, max, step, label, id, onInput, onC
       step={step}
       value={value}
       aria-label={label}
-      onChange={(e) => onInput(Number(e.target.value))}
-      onPointerUp={(e) => onCommit(Number(e.currentTarget.value))}
-      onKeyUp={(e) => onCommit(Number(e.currentTarget.value))}
+      onInput={(e) => onInput(e.currentTarget.valueAsNumber)}
+      onPointerCancel={onCancel}
+      onBlur={onCancel}
     />
   );
 }

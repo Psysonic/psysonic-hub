@@ -27,6 +27,7 @@ export function VolumeBar() {
           setDragging(v);
           send.push(v);
         }}
+        onCancel={() => setDragging(null)}
         onCommit={(v) => {
           send.flush(v);
           setDragging(null);

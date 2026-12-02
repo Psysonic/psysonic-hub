@@ -34,6 +34,7 @@ export function SeekBar() {
         step={1}
         label={t('player.seek')}
         onInput={setDragging}
+        onCancel={() => setDragging(null)}
         onCommit={commit}
       />
       <div className="times">
