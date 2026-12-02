@@ -56,16 +56,21 @@ if (!fs.existsSync(path.join(WEB_DIST, 'index.html'))) {
 }
 const WEB = loadStaticFiles(WEB_DIST);
 const MANIFEST = JSON.stringify({
-  id: '/', name: 'Psysonic Remote', short_name: 'Psysonic', description: 'Control Psysonic on your devices',
+  id: '/', name: 'Psysonic Hub', short_name: 'Psysonic Hub', description: 'Control Psysonic on your devices',
   start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait',
   background_color: '#1e1e2e', theme_color: '#181825',
   icons: [
+    { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: '/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
     { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 });
-// optional files you add to ./public
-const BRAND: Record<string, string> = { '/logo.svg': 'image/svg+xml', '/icon.png': 'image/png', '/icon-maskable.png': 'image/png' };
+// the logo and icons in ./public (each can be replaced with your own file)
+const BRAND: Record<string, string> = Object.fromEntries([
+  ['/logo.svg', 'image/svg+xml'],
+  ...['icon', 'icon-192', 'icon-maskable', 'icon-maskable-192', 'apple-touch-icon', 'favicon-32', 'favicon-16'].map((n) => [`/${n}.png`, 'image/png']),
+]);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://hub');

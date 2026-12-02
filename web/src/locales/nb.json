@@ -1,5 +1,4 @@
 {
-  "app.remote": "Hub",
   "status.notConnected": "Ikke tilkoblet",
   "status.connecting": "Kobler til…",
   "status.connected": "Tilkoblet",

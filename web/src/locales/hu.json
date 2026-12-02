@@ -1,5 +1,4 @@
 {
-  "app.remote": "Hub",
   "status.notConnected": "Nincs kapcsolat",
   "status.connecting": "Csatlakozás…",
   "status.connected": "Csatlakoztatva",

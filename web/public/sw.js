@@ -3,8 +3,16 @@
 // The page and icons are network-first, so a hub update is picked up on the next load.
 // Built files under /assets/ have a content hash in their name, so a cached copy is always right.
 // Sign-in, the API and the WebSocket are never cached.
-const CACHE = 'psysonic-hub-shell-v3';
-const SHELL = ['/', '/manifest.webmanifest', '/icon.png', '/icon-maskable.png'];
+const CACHE = 'psysonic-hub-shell-v4';
+const SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/icon.png',
+  '/icon-192.png',
+  '/icon-maskable.png',
+  '/apple-touch-icon.png',
+  '/favicon-32.png',
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

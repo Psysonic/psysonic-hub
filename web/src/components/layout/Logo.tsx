@@ -12,8 +12,8 @@ export function Logo() {
 
   return (
     <>
-      <span className={hasLogo ? 'logo ok' : 'logo'} role="img" aria-label="Psysonic" />
-      {!hasLogo && <span className="brand-name">Psysonic</span>}
+      <span className={hasLogo ? 'logo ok' : 'logo'} role="img" aria-label="Psysonic Hub" />
+      {!hasLogo && <span className="brand-name">Psysonic Hub</span>}
     </>
   );
 }
