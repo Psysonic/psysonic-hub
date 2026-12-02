@@ -4,6 +4,14 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- Google Cast receivers discovered by Psysonic for Android appear in Play On. Select a speaker or TV to move playback there, and hover over the active receiver to see which phone is casting.
+
+### Fixed
+
+- The web player clock continues updating after seeking.
+
 ### Changed
 
 - The README links all four other Psy Suite apps and shows the wordmark as its heading, like the other apps.
