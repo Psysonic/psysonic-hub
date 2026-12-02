@@ -6,6 +6,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- The README links all four other Psy Suite apps and shows the wordmark as its heading, like the other apps.
 - The hub has its own app icon, used for the browser tab and when the web remote is added to a phone's home screen, where it is now called "Psysonic Hub".
 - The web remote shows the Psysonic Hub wordmark instead of the Psysonic wordmark with a "Hub" label.
 - The Docker image moved to `ghcr.io/psysonic/psysonic-hub`. If you run the hub, change `image:` in your `compose.yaml` to `ghcr.io/psysonic/psysonic-hub:0.4`.
