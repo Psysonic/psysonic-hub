@@ -1,0 +1,106 @@
+name: Bug report
+description: Something in the hub or its web remote is broken or behaves incorrectly
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please fill in as much as you can — the more
+        precise the report, the faster it can be reproduced and fixed.
+
+        **Before opening an issue:** if you're not sure whether the problem is in the hub or in the
+        Psysonic app, or you need help setting the hub up, please ask in the
+        [Discord](https://discord.gg/AMnDRErm4u) or [Telegram](https://t.me/+GLBx1_xeH28xYTJi)
+        community first. Security problems go to **Security → Report a vulnerability**, not here.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What's wrong?
+      description: A short description of the problem (one or two sentences).
+      placeholder: e.g. Handing playback from my desktop to my phone fails with "server mismatch".
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered, minimal steps that lead to the problem.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happens?
+      description: Include any error message exactly as shown.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Hub version
+      description: The image tag you run (e.g. `0.4.0`), or the output of `docker compose images`.
+      placeholder: 0.4.0
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Psysonic version
+      description: From `Settings → About` in the app, on each device involved.
+      placeholder: 1.57.0
+
+  - type: dropdown
+    id: devices
+    attributes:
+      label: Devices involved
+      multiple: true
+      options:
+        - Psysonic Desktop (Linux)
+        - Psysonic Desktop (macOS)
+        - Psysonic Desktop (Windows)
+        - Psysonic Mobile (Android)
+        - Psysonic Mobile (iOS)
+        - The hub's web remote
+        - REST API / Home Assistant
+
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you reach the hub?
+      options:
+        - Home network, plain http
+        - HTTPS reverse proxy
+        - VPN (WireGuard, Tailscale ...)
+        - Other (please describe in "Anything else")
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        The hub's log: `docker compose logs psysonic-hub`. Please remove your device token and
+        addresses before pasting.
+      render: shell
+
+  - type: textarea
+    id: anything_else
+    attributes:
+      label: Anything else
+      description: Reverse proxy config, screenshots, anything that might be relevant.

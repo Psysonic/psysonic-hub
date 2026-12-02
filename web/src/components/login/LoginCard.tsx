@@ -74,7 +74,7 @@ export function LoginCard() {
           </div>
         )}
         <div className="msg" role="alert">
-          {shown && t(shown.key, shown.values)}
+          {shown && t(shown.key, shown.values ?? {})}
         </div>
         {mode && (
           <button className="btn block" type="submit" disabled={busy}>
