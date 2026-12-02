@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { useHubStore, initialHubState } from '../../store/useHubStore.ts';
+import { initialHubState, useHubStore } from '../../store/useHubStore.ts';
 import { SeekBar } from './SeekBar.tsx';
 
 const { command } = vi.hoisted(() => ({ command: vi.fn() }));
@@ -15,10 +15,12 @@ afterEach(() => {
 
 it('resumes the clock when a tap changes the slider after pointer release', () => {
   vi.useFakeTimers();
+
   useHubStore.setState({
     state: { from: 'cast', ts: Date.now(), positionSec: 10, durationSec: 180, playing: true },
     stateAt: Date.now(),
   });
+
   const { getByRole, getByText } = render(<SeekBar />);
   const slider = getByRole('slider');
   fireEvent.pointerUp(slider);

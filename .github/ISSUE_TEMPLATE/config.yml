@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage questions / setup help
+    url: https://discord.gg/AMnDRErm4u
+    about: |
+      Need help installing the hub, connecting the apps or setting up a reverse proxy? Please ask
+      in the Discord community first — the issue tracker is reserved for confirmed bugs and
+      feature requests.
+  - name: Telegram community
+    url: https://t.me/+GLBx1_xeH28xYTJi
+    about: Alternative chat channel for usage questions and general discussion.
+  - name: Problems in the Psysonic app itself
+    url: https://github.com/Psysonic/psysonic/issues
+    about: Bugs that are not about the hub (playback, library, the app's own settings) go to the Psysonic repository.

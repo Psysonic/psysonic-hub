@@ -11,7 +11,7 @@ The first message must be `hello` within 5 seconds:
 - `kind` is `desktop`, `phone` or `web`. A `web` device is a remote: it can control players but is not one itself.
 - The web page authenticates with its login session cookie instead of a token and is always treated as `web`.
 - `deviceId`: 4 to 64 characters of letters, digits, `_` and `-`.
-- `server` (optional): up to 4 opaque hashes that identify the music server + account this device uses (the app hashes `normalized server address + username`, once for the main and once for the alternate address). The hub never sees the address, only compares hashes. Devices without it count as compatible.
+- `server` (optional): up to 4 server keys that identify the music server + account this device uses, one for the main and one for the alternate address (see [Server keys](#server-keys)). The hub never sees the address, only compares keys. Devices without it count as compatible.
 
 The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`.
 
@@ -61,6 +61,34 @@ Queue and library commands (players that support them; others ignore them):
 3. Only when it answers `ok: true`, send `takeover` to the target, which loads that queue and resumes.
 
 A failed save or a missing answer cancels the transfer instead of letting the target load an outdated queue. If the playing device disconnects mid-handoff there is nothing left to wait for and the takeover proceeds.
+
+## Server keys
+
+A server key tells the hub and the other devices which music server + account a device uses, without revealing either. Every device of one hub must compute it the same way:
+
+```text
+secret = normalizedUrl + "\n" + user
+salt   = "psysonic-hub-server-key:" + token
+key    = hex( PBKDF2-HMAC-SHA256(secret, salt, 100000 iterations, 32 bytes) )
+```
+
+- `normalizedUrl`: the server address parsed as a URL, written as `protocol//host` + path, with the host in lower case and trailing slashes removed (`https://Music.Example.com:4533/navidrome/` becomes `https://music.example.com:4533/navidrome`). An address that does not parse is trimmed, lower-cased and stripped of trailing slashes.
+- `user`: the user name, trimmed and lower-cased (Subsonic servers match user names without regard to case).
+- `token`: the device token exactly as sent in `hello`, trimmed.
+- The result is 64 lower-case hex characters. One key per address: the main address and, if set, the alternate address.
+
+The token is the salt because it is **one value per hub, shared by all its devices**. That keeps keys comparable between devices while two hubs never produce the same key, and the slow hash makes guessing the address and user name from a key expensive. Regenerating the token disconnects every device, and they all reconnect with new keys. Per-device tokens would break this scheme: if the hub ever gets them, the salt must stay one value per hub.
+
+Test vector (checked by `test/server-keys.test.ts`):
+
+| Input | Value |
+|---|---|
+| token | `0123456789abcdef0123456789abcdef0123456789abcdef` |
+| server address | `https://Music.Example.com:4533/navidrome/` |
+| user name | ` Alice ` (with the spaces) |
+| key | `aeb898a40daab0329dcebcc2a3d0fbb27614e59b05750dc805232be20a5ae3d7` |
+
+Older apps sent an unsalted SHA-256 of the same secret. Such keys never match the salted ones, so a device on an old app version and one on a new version count as different servers until both are updated.
 
 ## Close codes
 

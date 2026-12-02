@@ -16,7 +16,6 @@ export function Header() {
     <header>
       <div className="brand">
         <Logo />
-        <span className="tag">{t('app.remote')}</span>
       </div>
       <LanguagePicker />
       <StatusPill />

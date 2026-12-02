@@ -1,6 +1,6 @@
 /* header / brand
    Mobile: brand gets its own row, the language picker / status / sign-out wrap underneath.
-   The logo and tag never shrink, so long localized labels can't squeeze them. */
+   The logo never shrinks, so long localized labels can't squeeze it. */
 header {
   display: flex;
   align-items: center;
@@ -18,9 +18,9 @@ header {
 .logo {
   flex: none;
   display: none;
-  width: 168px;
+  width: 176px;
   max-width: 55vw;
-  aspect-ratio: 594.45 / 134.93;
+  aspect-ratio: 1685.055 / 405.053;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   -webkit-mask: url(/logo.svg) left center / contain no-repeat;
   mask: url(/logo.svg) left center / contain no-repeat;
@@ -39,18 +39,6 @@ header {
 }
 .brand-name.hidden {
   display: none;
-}
-.tag {
-  flex: none;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  padding: 2px 8px;
 }
 .pill {
   display: inline-flex;

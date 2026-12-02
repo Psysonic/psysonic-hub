@@ -37,6 +37,13 @@ const manifest = await body(await fetch(`http://127.0.0.1:${PORT}/manifest.webma
 assert.equal(manifest.display, 'standalone');
 assert.equal(manifest.scope, '/');
 assert.ok(manifest.icons.some((i) => i.purpose === 'maskable'));
+// every icon the manifest and the page name is served as a PNG
+const pageIcons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+for (const src of [...manifest.icons.map((i) => i.src), ...pageIcons]) {
+  const r = await fetch(`http://127.0.0.1:${PORT}${src}`);
+  assert.equal(r.status, 200, `${src} is served`);
+  assert.equal(r.headers.get('content-type'), 'image/png', `${src} is a PNG`);
+}
 const sw = await fetch(`http://127.0.0.1:${PORT}/sw.js`);
 assert.equal(sw.status, 200);
 assert.equal(sw.headers.get('content-type').split(';')[0], 'text/javascript');
