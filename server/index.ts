@@ -297,7 +297,7 @@ wss.on('connection', (ws, req) => {
       }
       if (typeof m.deviceId !== 'string' || !/^[\w-]{4,64}$/.test(m.deviceId)) return ws.close(4006, 'bad deviceId');
       const kind = !byToken ? 'web' : m.kind; // a session login is always a web remote
-      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, castFrom: m.castFrom, groupCapable: m.groupCapable === true, server: m.server });
+      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, castFrom: m.castFrom, castId: m.castId, groupCapable: m.groupCapable === true, server: m.server });
       if (joined.error) return ws.close(4007, joined.error);
       clearTimeout(helloTimer);
       id = m.deviceId;

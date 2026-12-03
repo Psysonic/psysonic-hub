@@ -11,6 +11,8 @@ The first message must be `hello` within 5 seconds:
 - `kind` is `desktop`, `phone`, `tv` or `web`. A `web` device is a remote: it can control players but is not one itself.
 - The web page authenticates with its login session cookie instead of a token and is always treated as `web`.
 - `deviceId`: 4 to 64 characters of letters, digits, `_` and `-`.
+- Google Cast receivers: a phone announces each receiver it can cast to as a device of its own (its own connection and `deviceId`, `kind: "phone"`), with `castFrom` (the phone's name, up to 60 characters) and `castId`. Such a device is never group-capable and becomes the active one only once it reports playing. When the phone stops casting it sends `cast-ended`.
+- `castId`: the first 32 hex digits (lowercase) of the SHA-256 of the receiver's Cast device ID (`CastDevice.getDeviceId()` on Android, the ID Google Cast itself uses to tell whether two receivers are the same device). Every phone sends the same value for the same receiver; it does not change with the receiver's address or name, and the hub never sees the ID itself. The hub lists a receiver once even when several phones announce it: the copy that plays, else the one announced first; the others step in when it leaves. Test value: device ID `0123456789abcdef0123456789abcdef` → `3eb1bd439947eb762998e566ccc2e099`. Other values are ignored.
 - `server` (optional): up to 4 server keys that identify the music server + account this device uses, one for the main and one for the alternate address (see [Server keys](#server-keys)). The hub never sees the address, only compares keys. Devices without it count as compatible.
 
 The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`, plus `follower`, `groupCapable`, `castFrom` and `fixedVolume` when they apply. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
@@ -29,6 +31,7 @@ The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConf
 | `server` `{ server }` | The user switched music server or account on this device. |
 | `queue-changed` | The shared queue changed (already saved to the music server). Relayed to the others. |
 | `settings` `{ category, value, init? }` | A settings category changed. `init: true` only fills an empty slot. |
+| `cast-ended` | A Cast receiver device: the phone stopped casting. If it was playing, playback is marked stopped and no device is active. |
 | `ping` | Answered with `pong`. |
 
 ## Messages any device can send

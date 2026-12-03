@@ -266,6 +266,35 @@ assert.equal(last(late2, 'state').state.playing, false);
 assert.ok(last(late2, 'devices').devices.every((d) => !d.active));
 for (const ws of [cast, notCast, junkCast]) ws.close();
 
+// two phones announce the same Cast receiver (same castId): it is listed once
+const CAST_ID = '3eb1bd439947eb762998e566ccc2e099'; // sha256 of the Cast device ID '0123456789abcdef0123456789abcdef', first 32 hex
+const dupA = await helloAs('dup-000a', { kind: 'phone', castFrom: 'Phone A', castId: CAST_ID });
+await wait();
+const dupB = await helloAs('dup-000b', { kind: 'phone', castFrom: 'Phone B', castId: CAST_ID });
+const badId = await helloAs('dup-000c', { kind: 'phone', castFrom: 'Phone C', castId: 'NOT-A-HASH' });
+await wait();
+const listed = () => last(late2, 'devices').devices.map((d) => d.id);
+assert.ok(listed().includes('dup-000a'));
+assert.ok(!listed().includes('dup-000b'), 'the second copy is hidden');
+assert.ok(listed().includes('dup-000c'), 'an invalid castId is ignored');
+// playback moves to the listed copy only
+late2.inbox.length = 0;
+late2.send(JSON.stringify({ t: 'transfer', to: 'dup-000a' }));
+await wait();
+assert.ok(last(dupA, 'takeover'));
+assert.equal(last(dupB, 'takeover'), undefined);
+// the hidden copy starts playing (its phone casts on its own): now it is the listed one
+dupB.send(JSON.stringify({ t: 'state', state: { trackId: 'dup-track', playing: true } }));
+await wait();
+assert.ok(listed().includes('dup-000b') && !listed().includes('dup-000a'));
+dupB.send(JSON.stringify({ t: 'cast-ended' }));
+await wait();
+// the listed copy leaves: the other one steps in
+dupB.close();
+await wait();
+assert.ok(listed().includes('dup-000a'));
+for (const ws of [dupA, badId]) ws.close();
+
 console.log('all tests passed');
 srv.kill();
 process.exit(0);

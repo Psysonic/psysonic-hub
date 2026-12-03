@@ -17,6 +17,8 @@ type CleanArgs = Record<string, unknown> | null;
 
 interface DeviceEntry {
   castFrom?: string;
+  /** Hash of the receiver's Cast device ID: the same receiver announced by several phones has the same one (docs/PROTOCOL.md). */
+  castId?: string;
   ws: WebSocket;
   name: string;
   kind: DeviceKind;
@@ -169,8 +171,23 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
 
   // ---- helpers ----
   const send = (ws: WebSocket, msg: unknown) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
-  const deviceList = (): Device[] =>
-    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server }));
+  /**
+   * Phones on the same network all announce the same Cast receiver. List it once: the copy that
+   * plays, else the one announced first. The others stay connected and step in when it leaves.
+   */
+  const duplicateCasts = (): Set<string> => {
+    const shown = new Map<string, string>(); // castId -> device id
+    for (const [id, d] of devices) {
+      if (!d.castId) continue;
+      const cur = shown.get(d.castId);
+      if (!cur || (id === activeId && cur !== activeId)) shown.set(d.castId, id);
+    }
+    return new Set([...devices].filter(([id, d]) => d.castId && shown.get(d.castId) !== id).map(([id]) => id));
+  };
+  const deviceList = (): Device[] => {
+    const hidden = duplicateCasts();
+    return [...devices].filter(([id]) => !hidden.has(id)).map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server }));
+  };
   /** Can these two devices share a queue? (same music server + account, when both say which) */
   const compatible = (aId: string, bId: string) => !serverCheck || serversMatch(devices.get(aId)?.server, devices.get(bId)?.server);
   const notify = (id: string, msg: unknown) => { const d = devices.get(id); if (d) send(d.ws, msg); };
@@ -185,7 +202,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   };
 
   // ---- devices ----
-  function join(id: string, { ws, name, kind, server, groupCapable, castFrom }: { castFrom?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
+  function join(id: string, { ws, name, kind, server, groupCapable, castFrom, castId }: { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
     followers.delete(id);
@@ -194,6 +211,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (groupCapable && !castSource && kind !== 'web') capable.add(id); else capable.delete(id);
     devices.set(id, {
       castFrom: castSource,
+      castId: castSource && typeof castId === 'string' && /^[0-9a-f]{32}$/.test(castId) ? castId : undefined,
       ws,
       name: String(name || 'Unknown').slice(0, 40),
       kind: kind === 'phone' || kind === 'tv' || kind === 'web' ? kind : 'desktop',
@@ -523,8 +541,10 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const q = typeof ref === 'string' ? ref.trim().toLowerCase() : '';
     if (!q) return { error: 'unknown_device' };
     if (devices.has(ref as string)) return { id: ref as string };
-    for (const [id, d] of devices) if (d.name.toLowerCase() === q) return { id };
-    const players = [...devices].filter(([, d]) => d.kind !== 'web');
+    const hidden = duplicateCasts(); // a name finds the Cast receiver that is listed, not a hidden copy
+    const listed = [...devices].filter(([id]) => !hidden.has(id));
+    for (const [id, d] of listed) if (d.name.toLowerCase() === q) return { id };
+    const players = listed.filter(([, d]) => d.kind !== 'web');
     const contains = players.filter(([, d]) => d.name.toLowerCase().includes(q));
     if (contains.length === 1) return { id: contains[0][0] };
     if (contains.length > 1) {

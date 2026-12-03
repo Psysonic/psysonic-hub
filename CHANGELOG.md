@@ -10,6 +10,7 @@ Every version has its own section. The section of a version becomes the text of 
 - TVs can sign in to the hub with a six-digit code: the TV shows the code, and you confirm it under Sign in a TV on the hub's settings page. No token typing with a remote.
 - TVs appear as their own kind of device in Play On.
 - The web page's footer shows the hub's version and the new slogan, "Unleash your Music".
+- A Cast receiver that several phones on the same network find is listed once.
 
 ### Fixed
 
