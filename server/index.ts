@@ -180,20 +180,26 @@ function handleTokenSettings(req: http.IncomingMessage, res: http.ServerResponse
 /**
  * Quick Connect (docs/PROTOCOL.md): `start` and `poll` are for the device that signs in (no credentials, so
  * any origin may call them); `check` and `approve` need the web login session or the device token.
+ * Every step allows any origin, but never with credentials: a browser then sends no cookie cross-site,
+ * so a foreign page gets in only with the device token. That is how the Psysonic apps call check and
+ * approve from their webview. The cookie session stays same-site (sameSitePost below).
  */
-const QC_OPEN: Record<string, string> = { 'access-control-allow-origin': '*' };
+const QC_STEPS = ['start', 'poll', 'check', 'approve'];
+const QC_CORS: Record<string, string> = { 'access-control-allow-origin': '*' };
 async function handleQuickConnect(req: http.IncomingMessage, res: http.ServerResponse, route: string) {
   const step = route.slice('/quick-connect/'.length);
+  if (!QC_STEPS.includes(step)) return sendJson(res, 404, { error: 'not_found' });
   const open = step === 'start' || step === 'poll';
-  if (open && req.method === 'OPTIONS') {
+  if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      ...baseHeaders(req), ...QC_OPEN,
-      'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600',
+      ...baseHeaders(req), ...QC_CORS,
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': open ? 'content-type' : 'authorization, content-type',
+      'access-control-max-age': '600',
     });
     return res.end();
   }
-  if (!['start', 'poll', 'check', 'approve'].includes(step)) return sendJson(res, 404, { error: 'not_found' });
-  const extra = open ? QC_OPEN : {};
+  const extra = QC_CORS;
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' }, { ...extra, allow: 'POST' });
   const wait = auth.blockedFor(req);
   if (wait) return sendJson(res, 429, { error: 'too_many_failed_attempts' }, { ...extra, 'retry-after': String(wait) });
@@ -202,11 +208,11 @@ async function handleQuickConnect(req: http.IncomingMessage, res: http.ServerRes
     const bySession = !bearer && !!auth.sessionFromReq(req);
     if (!bySession && !(bearer && auth.tokenOk(bearer))) {
       if (bearer) auth.penalize(req, 9);
-      return sendJson(res, 401, { error: 'unauthorized' });
+      return sendJson(res, 401, { error: 'unauthorized' }, extra);
     }
     if (bySession) {
       const same = auth.sameSitePost(req); // a cookie travels with cross-site requests
-      if (!same.ok) return sendJson(res, same.status, { error: same.status === 415 ? 'json_required' : 'cross_site_request' });
+      if (!same.ok) return sendJson(res, same.status, { error: same.status === 415 ? 'json_required' : 'cross_site_request' }, extra);
     }
   }
   let body;
@@ -224,10 +230,10 @@ async function handleQuickConnect(req: http.IncomingMessage, res: http.ServerRes
   const found = step === 'check' ? quick.check(body.code) : quick.approve(body.code);
   if (!found) {
     auth.penalize(req, 9); // ten wrong codes in a row lock this address out, like wrong passwords
-    return sendJson(res, 404, { error: 'invalid_code' });
+    return sendJson(res, 404, { error: 'invalid_code' }, extra);
   }
   if (step === 'approve') console.log(`[hub] Quick Connect: "${found.name}" was signed in`);
-  return sendJson(res, 200, step === 'approve' ? { ok: true, ...found } : found);
+  return sendJson(res, 200, step === 'approve' ? { ok: true, ...found } : found, extra);
 }
 
 // Slow-loris protection: a request must arrive promptly, idle connections are dropped.

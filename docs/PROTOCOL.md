@@ -102,7 +102,7 @@ A TV signs in with a six-digit code instead of the device token. The TV only nee
 3. On another device: `POST /quick-connect/check` `{ "code": "482 913" }` answers `{ "name": "Living room TV" }`, so the person can see which device they confirm. `POST /quick-connect/approve` `{ "code": "482 913" }` answers `{ "ok": true, "name": "Living room TV" }`. Both need the web login session (from this site, `content-type: application/json`) or `Authorization: Bearer <device token>`, and answer `404 { "error": "invalid_code" }` for a wrong, expired or already confirmed code. Ten wrong codes lock the address out like wrong passwords.
 4. The TV connects to `/ws` with the token and `kind: "tv"`.
 
-Codes: `CODE_LENGTH` 6 digits, valid 5 minutes, at most 3 waiting per address and 20 per hub. Regenerating the device token drops every waiting code. `start` and `poll` carry no credentials and allow any origin (`access-control-allow-origin: *`), so a TV app's web view can call them.
+Codes: `CODE_LENGTH` 6 digits, valid 5 minutes, at most 3 waiting per address and 20 per hub. Regenerating the device token drops every waiting code. All four steps allow any origin (`access-control-allow-origin: *`, never with credentials), so app web views can call them: `start` and `poll` carry no credentials, `check` and `approve` from another origin work only with `Authorization: Bearer <device token>`, because a browser sends no cookie there and the login session stays same-site.
 
 When a code is typed, spaces and dashes are ignored. Fixed test values (`test/quick-connect.test.ts`):
 

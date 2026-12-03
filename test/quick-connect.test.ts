@@ -139,6 +139,36 @@ try {
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('access-control-allow-origin'), '*');
   assert.equal((await post('/quick-connect/nope', {})).status, 404);
+
+  // ---- the Psysonic apps confirm from their webview (another origin) with the device token ----
+  for (const step of ['check', 'approve']) {
+    const p = await fetch(`${base}/quick-connect/${step}`, {
+      method: 'OPTIONS',
+      headers: { origin: 'http://tauri.localhost', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization, content-type' },
+    });
+    assert.equal(p.status, 204);
+    assert.equal(p.headers.get('access-control-allow-origin'), '*');
+    assert.match(p.headers.get('access-control-allow-headers'), /authorization/);
+    assert.match(p.headers.get('access-control-allow-methods'), /POST/);
+    assert.equal(p.headers.get('access-control-allow-credentials'), null, 'never with credentials');
+  }
+  const app = await body(await post('/quick-connect/start', { name: 'Kitchen TV' }));
+  const fromApp = { origin: 'http://tauri.localhost', authorization: `Bearer ${TOKEN}` };
+  const appCheck = await post('/quick-connect/check', { code: app.code }, fromApp);
+  assert.equal(appCheck.status, 200);
+  assert.equal(appCheck.headers.get('access-control-allow-origin'), '*');
+  assert.deepEqual(await body(appCheck), { name: 'Kitchen TV' });
+  const appApprove = await post('/quick-connect/approve', { code: app.code }, { ...fromApp, origin: 'tauri://localhost' });
+  assert.deepEqual(await body(appApprove), { ok: true, name: 'Kitchen TV' });
+  assert.equal(appApprove.headers.get('access-control-allow-credentials'), null);
+  assert.deepEqual(await body(await post('/quick-connect/poll', { secret: app.secret })), { status: 'approved', token: TOKEN });
+
+  // the login cookie from another origin is still turned away
+  const other = await body(await post('/quick-connect/start', { name: 'Hall TV' }));
+  const foreign = await post('/quick-connect/approve', { code: other.code }, { cookie, origin: 'http://tauri.localhost' });
+  assert.equal(foreign.status, 403);
+  assert.equal(foreign.headers.get('access-control-allow-credentials'), null);
+  assert.deepEqual(await body(await post('/quick-connect/poll', { secret: other.secret })), { status: 'pending' });
   assert.equal((await fetch(`${base}/quick-connect/start`)).status, 405);
 
   for (const ws of [desk, tv, phone, castRx]) ws.close();
