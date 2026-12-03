@@ -46,6 +46,7 @@
   "player.next": "Volgend nummer",
   "player.volume": "Volume",
   "devices.playingOn": "Speelt af op {{name}}",
+  "devices.castingFrom": "Gecast vanaf {{name}}",
   "queue.title": "Hierna",
   "queue.more": "Nog {{count}} in de wachtrij",
   "queue.move": "Sleep om te herschikken",

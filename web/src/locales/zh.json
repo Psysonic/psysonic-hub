@@ -46,6 +46,7 @@
   "player.next": "下一首",
   "player.volume": "音量",
   "devices.playingOn": "正在 {{name}} 上播放",
+  "devices.castingFrom": "正在从 {{name}} 投放",
   "queue.title": "即将播放",
   "queue.more": "队列中还有 {{count}} 首",
   "queue.move": "拖动以重新排序",

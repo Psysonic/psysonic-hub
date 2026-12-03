@@ -46,6 +46,7 @@
   "player.next": "Następny utwór",
   "player.volume": "Głośność",
   "devices.playingOn": "Odtwarzanie na {{name}}",
+  "devices.castingFrom": "Przesyłane z {{name}}",
   "queue.title": "Następne w kolejce",
   "queue.more": "W kolejce jeszcze: {{count}}",
   "queue.move": "Przeciągnij, aby zmienić kolejność",

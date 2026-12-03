@@ -47,6 +47,7 @@
   "player.next": "Pista siguiente",
   "player.volume": "Volumen",
   "devices.playingOn": "Reproduciendo en {{name}}",
+  "devices.castingFrom": "Transmitiendo desde {{name}}",
   "queue.title": "A continuación",
   "queue.more": "{{count}} más en la cola",
   "queue.move": "Arrastrar para reordenar",

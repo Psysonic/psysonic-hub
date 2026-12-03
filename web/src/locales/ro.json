@@ -46,6 +46,7 @@
   "player.next": "Piesa următoare",
   "player.volume": "Volum",
   "devices.playingOn": "Se redă pe {{name}}",
+  "devices.castingFrom": "Transmis de pe {{name}}",
   "queue.title": "Urmează",
   "queue.more": "Încă {{count}} în coadă",
   "queue.move": "Trage pentru a reordona",

@@ -223,6 +223,45 @@ const late2 = await connect('late-0002', 'Late joiner 2', 'desktop');
 await wait();
 assert.equal(last(late2, 'welcome').settings.eq, undefined);
 
+// Cast receivers: a phone announces one as its own device, never group-capable
+const helloAs = (deviceId, extra) =>
+  new Promise<TestSocket>((resolve) => {
+    const ws = new WebSocket(url) as TestSocket;
+    ws.inbox = [];
+    ws.on('message', (d) => ws.inbox.push(JSON.parse(String(d))));
+    ws.once('open', () => {
+      ws.send(JSON.stringify({ t: 'hello', v: 1, token: TOKEN, deviceId, name: 'Speaker', ...extra }));
+      resolve(ws);
+    });
+  });
+const cast = await helloAs('cast-0001', { kind: 'phone', castFrom: '  Phone  ', groupCapable: true });
+const notCast = await helloAs('cast-0002', { kind: 'desktop', castFrom: 'Phone' });
+const junkCast = await helloAs('cast-0003', { kind: 'phone', castFrom: { x: 1 }, groupCapable: true });
+await wait();
+const castList = last(late2, 'devices').devices;
+const castDev = castList.find((d) => d.id === 'cast-0001');
+assert.equal(castDev.castFrom, 'Phone');
+assert.equal(castDev.groupCapable, false);
+assert.equal(castList.find((d) => d.id === 'cast-0002').castFrom, undefined, 'only phones announce Cast receivers');
+assert.equal(castList.find((d) => d.id === 'cast-0003').groupCapable, true, 'junk castFrom is ignored');
+
+// moving playback to a receiver: it becomes active only once it reports playing
+late2.send(JSON.stringify({ t: 'transfer', to: 'cast-0001' }));
+await wait();
+assert.ok(last(cast, 'takeover'));
+assert.equal(last(late2, 'devices').devices.find((d) => d.id === 'cast-0001').active, false);
+cast.send(JSON.stringify({ t: 'state', state: { trackId: 'cast-track', positionSec: 5, playing: true } }));
+await wait();
+assert.equal(last(late2, 'devices').devices.find((d) => d.id === 'cast-0001').active, true);
+
+// the phone stops casting: playback is marked stopped and nothing is active
+late2.inbox.length = 0;
+cast.send(JSON.stringify({ t: 'cast-ended' }));
+await wait();
+assert.equal(last(late2, 'state').state.playing, false);
+assert.ok(last(late2, 'devices').devices.every((d) => !d.active));
+for (const ws of [cast, notCast, junkCast]) ws.close();
+
 console.log('all tests passed');
 srv.kill();
 process.exit(0);

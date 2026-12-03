@@ -46,6 +46,7 @@
   "player.next": "Следующий трек",
   "player.volume": "Громкость",
   "devices.playingOn": "Играет на {{name}}",
+  "devices.castingFrom": "Трансляция с {{name}}",
   "queue.title": "Далее",
   "queue.more": "Ещё в очереди: {{count}}",
   "queue.move": "Перетащите, чтобы изменить порядок",

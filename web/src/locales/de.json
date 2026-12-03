@@ -1,4 +1,3 @@
-
 {
   "status.notConnected": "Nicht verbunden",
   "status.connecting": "Verbindung wird hergestellt…",
@@ -47,6 +46,7 @@
   "player.next": "Nächster Titel",
   "player.volume": "Lautstärke",
   "devices.playingOn": "Wiedergabe auf {{name}}",
+  "devices.castingFrom": "Gestreamt von {{name}}",
   "queue.title": "Als Nächstes",
   "queue.more": "{{count}} weitere in der Warteschlange",
   "queue.move": "Ziehen zum Verschieben",

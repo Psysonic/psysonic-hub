@@ -46,6 +46,7 @@
   "player.next": "Piste suivante",
   "player.volume": "Volume",
   "devices.playingOn": "Lecture sur {{name}}",
+  "devices.castingFrom": "Diffusé depuis {{name}}",
   "queue.title": "À suivre",
   "queue.more": "{{count}} de plus dans la file",
   "queue.move": "Glisser pour réorganiser",

@@ -189,9 +189,11 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
     followers.delete(id);
-    if (groupCapable && !castFrom && kind !== 'web') capable.add(id); else capable.delete(id);
+    // A Cast receiver a phone announces (named after that phone); it plays on its own, never in a group.
+    const castSource = kind === 'phone' && typeof castFrom === 'string' ? castFrom.trim().slice(0, 60) || undefined : undefined;
+    if (groupCapable && !castSource && kind !== 'web') capable.add(id); else capable.delete(id);
     devices.set(id, {
-      castFrom: kind === 'phone' && typeof castFrom === 'string' ? castFrom.trim().slice(0, 60) || undefined : undefined,
+      castFrom: castSource,
       ws,
       name: String(name || 'Unknown').slice(0, 40),
       kind: kind === 'phone' || kind === 'web' ? kind : 'desktop',

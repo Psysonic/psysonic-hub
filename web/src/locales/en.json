@@ -46,6 +46,7 @@
   "player.next": "Next track",
   "player.volume": "Volume",
   "devices.playingOn": "Playing on {{name}}",
+  "devices.castingFrom": "Casting from {{name}}",
   "queue.title": "Up next",
   "queue.more": "{{count}} more in the queue",
   "queue.move": "Drag to reorder",

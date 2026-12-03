@@ -46,6 +46,7 @@
   "player.next": "Επόμενο κομμάτι",
   "player.volume": "Ένταση",
   "devices.playingOn": "Παίζει στο {{name}}",
+  "devices.castingFrom": "Μετάδοση από {{name}}",
   "queue.title": "Επερχόμενα",
   "queue.more": "{{count}} ακόμη στην ουρά",
   "queue.move": "Σύρετε για αναδιάταξη",

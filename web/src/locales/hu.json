@@ -46,6 +46,7 @@
   "player.next": "Következő szám",
   "player.volume": "Hangerő",
   "devices.playingOn": "Lejátszás itt: {{name}}",
+  "devices.castingFrom": "Küldés innen: {{name}}",
   "queue.title": "Következik",
   "queue.more": "Még {{count}} a sorban",
   "queue.move": "Húzd az átrendezéshez",

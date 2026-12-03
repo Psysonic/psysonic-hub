@@ -46,6 +46,7 @@
   "player.next": "Neste spor",
   "player.volume": "Volum",
   "devices.playingOn": "Spiller på {{name}}",
+  "devices.castingFrom": "Castes fra {{name}}",
   "queue.title": "Neste",
   "queue.more": "{{count}} til i køen",
   "queue.move": "Dra for å endre rekkefølge",

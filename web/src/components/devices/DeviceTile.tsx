@@ -1,4 +1,5 @@
 import { Cast, Monitor, Smartphone } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { hub } from '../../hub/HubConnection.ts';
 import type { Device } from '../../types.ts';
@@ -10,8 +11,9 @@ function OutputIcon({ device }: { device: Device }) {
 
 /** A player; tapping one that is not playing moves playback there. */
 export function DeviceTile({ device }: { device: Device }) {
+  const { t } = useTranslation();
   const selected = device.active || !!device.follower;
-  const source = selected && device.castFrom ? `Casting from ${device.castFrom}` : undefined;
+  const source = selected && device.castFrom ? t('devices.castingFrom', { name: device.castFrom }) : undefined;
 
   return (
     <div className="device-output">
