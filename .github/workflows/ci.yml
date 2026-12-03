@@ -64,8 +64,9 @@ jobs:
   changelog:
     name: Changelog entry
     # every pull request needs an entry under [Unreleased]; it becomes the next version's
-    # section. Bots (Dependabot, the release sync) are exempt.
-    if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')
+    # section. Bots (Dependabot, the release sync) and release-sync branches opened by hand
+    # are exempt.
+    if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]') && !startsWith(github.head_ref, 'release-sync/')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
