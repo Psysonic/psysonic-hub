@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - Google Cast receivers discovered by Psysonic for Android appear in Play On. Select a speaker or TV to move playback there, and hover over the active receiver to see which phone is casting.
