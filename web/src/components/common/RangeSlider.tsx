@@ -9,13 +9,28 @@ interface Props {
   step: number;
   label: string;
   id?: string;
+  /** Greyed out and not operable (the reason goes in the element `describedBy` names). */
+  disabled?: boolean;
+  describedBy?: string;
   onInput: (value: number) => void;
   onCommit: (value: number) => void;
   onCancel: () => void;
 }
 
 /** A range input whose filled part follows the value (`onCommit` fires on release). */
-export function RangeSlider({ value, min = 0, max, step, label, id, onInput, onCommit, onCancel }: Props) {
+export function RangeSlider({
+  value,
+  min = 0,
+  max,
+  step,
+  label,
+  id,
+  disabled,
+  describedBy,
+  onInput,
+  onCommit,
+  onCancel,
+}: Props) {
   const ref = useRef<HTMLInputElement>(null);
 
   // Set through the CSSOM: the page's CSP allows no inline style attributes.
@@ -43,6 +58,8 @@ export function RangeSlider({ value, min = 0, max, step, label, id, onInput, onC
       step={step}
       value={value}
       aria-label={label}
+      disabled={disabled}
+      aria-describedby={describedBy}
       onInput={(e) => onInput(e.currentTarget.valueAsNumber)}
       onPointerCancel={onCancel}
       onBlur={onCancel}

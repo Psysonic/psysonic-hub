@@ -7,10 +7,14 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - Google Cast receivers discovered by Psysonic for Android appear in Play On. Select a speaker or TV to move playback there, and hover over the active receiver to see which phone is casting.
+- TVs can sign in to the hub with a six-digit code: the TV shows the code, and you confirm it under Sign in a TV on the hub's settings page. No token typing with a remote.
+- TVs appear as their own kind of device in Play On.
+- The web page's footer shows the hub's version and the new slogan, "Unleash your Music".
 
 ### Fixed
 
 - The web player clock continues updating after seeking.
+- The hub no longer changes the volume of a phone or TV. On those devices the app's volume could then not be raised again with the device's own buttons. The volume slider is greyed out for them with a hint to use the device; Cast speakers can still be set.
 
 ### Changed
 

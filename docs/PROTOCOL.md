@@ -8,12 +8,12 @@ The first message must be `hello` within 5 seconds:
 
 `{ "t": "hello", "v": 1, "token": "...", "deviceId": "desk-1a2b", "name": "Psysonic Desktop", "kind": "desktop" }`
 
-- `kind` is `desktop`, `phone` or `web`. A `web` device is a remote: it can control players but is not one itself.
+- `kind` is `desktop`, `phone`, `tv` or `web`. A `web` device is a remote: it can control players but is not one itself.
 - The web page authenticates with its login session cookie instead of a token and is always treated as `web`.
 - `deviceId`: 4 to 64 characters of letters, digits, `_` and `-`.
 - `server` (optional): up to 4 server keys that identify the music server + account this device uses, one for the main and one for the alternate address (see [Server keys](#server-keys)). The hub never sees the address, only compares keys. Devices without it count as compatible.
 
-The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`.
+The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`, plus `follower`, `groupCapable`, `castFrom` and `fixedVolume` when they apply. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
 
 ## Device messages (players)
 
@@ -35,7 +35,7 @@ The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConf
 
 | Message | Meaning |
 |---|---|
-| `command` `{ to, action, args }` | Control another device. Actions: `play`, `pause`, `toggle`, `next`, `prev`, `seek` (`{positionSec}`), `volume` (`{volume}`), `shuffle` (`{value}`), `repeat` (`{value}`), and `shuffleQueue` / `shuffleUpcomingQueue` (reorder the queue on that device; sent by the apps, not offered by the REST API). There is no undo message: while another device plays, undo/redo restore the queue locally and the change reaches the playing device through the shared queue. While a slider is dragged, send at most about 10 volume commands per second (the hub cuts off connections that exceed its message budget). |
+| `command` `{ to, action, args }` | Control another device. Actions: `play`, `pause`, `toggle`, `next`, `prev`, `seek` (`{positionSec}`), `volume` (`{volume}`; dropped for devices with `fixedVolume`), `shuffle` (`{value}`), `repeat` (`{value}`), and `shuffleQueue` / `shuffleUpcomingQueue` (reorder the queue on that device; sent by the apps, not offered by the REST API). There is no undo message: while another device plays, undo/redo restore the queue locally and the change reaches the playing device through the shared queue. While a slider is dragged, send at most about 10 volume commands per second (the hub cuts off connections that exceed its message budget). |
 | `transfer` `{ to, fresh? }` | Move playback to a device. Refused with `transfer-failed` / `server_mismatch` when the two devices use different music servers or accounts. Otherwise the current player is asked to `yield` first, and the target only starts after it confirms `ok: true`. `fresh: true` starts the loaded queue from the beginning (here the requester's own queue is the one being moved). |
 | `sync-config` `{ category, enabled }` | Switch a settings category on or off for all devices. |
 | `browse` `{ to, rid, req }` | Look something up in the library of player `to` (when `to` is not a player: the active one, else any). `rid`: 1 to 40 letters, digits, `_`, `-`. `req.kind` is `albums` (`sort`: `newest`, `recent`, `frequent`, `random`, `alphabeticalByName`, `alphabeticalByArtist`, `starred`; `offset`), `artists` (`offset`), `playlists`, `search` (`query`), `album`, `artist` or `playlist` (`id`). The answer arrives as `browse-result`; the hub answers `{ rid, error }` itself for `bad_request`, `no_player`, `busy` (20 open requests per device), `timeout` (15 s) and `player_left`. |
@@ -89,6 +89,27 @@ Test vector (checked by `test/server-keys.test.ts`):
 | key | `aeb898a40daab0329dcebcc2a3d0fbb27614e59b05750dc805232be20a5ae3d7` |
 
 Older apps sent an unsalted SHA-256 of the same secret. Such keys never match the salted ones, so a device on an old app version and one on a new version count as different servers until both are updated.
+
+## Quick Connect
+
+A TV signs in with a six-digit code instead of the device token. The TV only needs the hub address; someone who is already signed in confirms the code.
+
+1. The TV sends `POST /quick-connect/start` `{ "name": "Living room TV" }` and gets `{ "code": "482913", "secret": "<64 hex>", "expiresIn": 300, "interval": 2 }`. It shows the code as two groups of three, `482 913`, together with its name.
+2. The TV sends `POST /quick-connect/poll` `{ "secret": "..." }` every `interval` seconds. Answers: `200 { "status": "pending" }`, `200 { "status": "approved", "token": "<device token>" }` (once; the code is gone afterwards) or `404 { "status": "expired" }` (ask for a new code).
+3. On another device: `POST /quick-connect/check` `{ "code": "482 913" }` answers `{ "name": "Living room TV" }`, so the person can see which device they confirm. `POST /quick-connect/approve` `{ "code": "482 913" }` answers `{ "ok": true, "name": "Living room TV" }`. Both need the web login session (from this site, `content-type: application/json`) or `Authorization: Bearer <device token>`, and answer `404 { "error": "invalid_code" }` for a wrong, expired or already confirmed code. Ten wrong codes lock the address out like wrong passwords.
+4. The TV connects to `/ws` with the token and `kind: "tv"`.
+
+Codes: `CODE_LENGTH` 6 digits, valid 5 minutes, at most 3 waiting per address and 20 per hub. Regenerating the device token drops every waiting code. `start` and `poll` carry no credentials and allow any origin (`access-control-allow-origin: *`), so a TV app's web view can call them.
+
+When a code is typed, spaces and dashes are ignored. Fixed test values (`test/quick-connect.test.ts`):
+
+| Typed | Code |
+|---|---|
+| ` 482-913 ` | `482913` |
+| `482 913` | `482913` |
+| `48291`, `4829134`, `48a913` | not a code |
+
+`482913` is shown as `482 913`.
 
 ## Close codes
 

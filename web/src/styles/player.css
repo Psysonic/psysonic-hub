@@ -168,3 +168,11 @@ input[type='range']::-moz-range-thumb {
 .vol input {
   margin: 8px 0;
 }
+.vol:has(input:disabled) {
+  opacity: 0.55;
+}
+.vol-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}

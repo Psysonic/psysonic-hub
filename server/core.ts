@@ -170,7 +170,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   // ---- helpers ----
   const send = (ws: WebSocket, msg: unknown) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const deviceList = (): Device[] =>
-    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), castFrom: d.castFrom, server: d.server }));
+    [...devices].map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server }));
   /** Can these two devices share a queue? (same music server + account, when both say which) */
   const compatible = (aId: string, bId: string) => !serverCheck || serversMatch(devices.get(aId)?.server, devices.get(bId)?.server);
   const notify = (id: string, msg: unknown) => { const d = devices.get(id); if (d) send(d.ws, msg); };
@@ -196,7 +196,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       castFrom: castSource,
       ws,
       name: String(name || 'Unknown').slice(0, 40),
-      kind: kind === 'phone' || kind === 'web' ? kind : 'desktop',
+      kind: kind === 'phone' || kind === 'tv' || kind === 'web' ? kind : 'desktop',
       server: cleanServerKeys(server),
       state: null, // the latest state THIS device reported (relative REST commands start from it)
       queue: null, // the latest queue window THIS device reported
@@ -283,6 +283,13 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   const serverKeys = (id: string): string[] => devices.get(id)?.server ?? [];
   const isPlayer = (id: string) => (devices.get(id)?.kind ?? 'web') !== 'web';
 
+  /**
+   * Phones and TVs set their volume with their own buttons. A volume command from elsewhere changes the
+   * app's player volume, which those buttons cannot raise again, so the hub does not pass it on.
+   * A Cast receiver is the exception: there the command sets the receiver's own volume.
+   */
+  const volumeLocked = (d: DeviceEntry) => (d.kind === 'phone' || d.kind === 'tv') && !d.castFrom;
+
   function removeFollower(id: string) {
     followers.delete(id);
     notify(id, { t: 'group-stop' });
@@ -337,6 +344,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const target = followers.has(toId) && activeId ? activeId : toId;
     const t = devices.get(target);
     if (!t || typeof action !== 'string' || action.length > 40) return false;
+    if (action === 'volume' && volumeLocked(t)) return false;
     send(t.ws, { t: 'command', from: fromId, action, args: cleanArgs(args) });
     return true;
   }
@@ -547,6 +555,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (!toId || !devices.has(toId)) return { status: 409, error: 'no_active_device' };
     const target = devices.get(toId)!;
     if (target.kind === 'web') return { status: 400, error: 'device_cannot_play' };
+    if (action === 'volume' && volumeLocked(target)) return { status: 409, error: 'volume_on_device' };
     const a = (args && typeof args === 'object' ? args : {}) as Json;
     const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     // Relative values (delta, toggle, cycle) start from what THIS device last reported, not from

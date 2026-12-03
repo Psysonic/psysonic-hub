@@ -14,6 +14,7 @@ import { loadConfig } from './config.ts';
 import { createHub, PROTOCOL } from './core.ts';
 import { baseHeaders, BRAND_CSP, readJson, sendJson, setSecureCheck } from './http.ts';
 import { createLibrary } from './library.ts';
+import { createQuickConnect } from './quickConnect.ts';
 import { loadStaticFiles } from './static.ts';
 import { createDeviceToken } from './tokens.ts';
 
@@ -40,6 +41,10 @@ const hub = createHub({
 process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e));
 const library = createLibrary({ hub });
 const api = createApi({ hub, library, auth, cfg, baseHeaders });
+const quick = createQuickConnect();
+
+// The running version (the release workflow sets it in package.json), shown in the web page's footer.
+const VERSION: string = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 const HELLO_TIMEOUT_MS = 5000;
 const PING_MS = 30000;
@@ -96,7 +101,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { ...baseHeaders(req), 'content-type': 'application/manifest+json' });
       return res.end(MANIFEST);
     }
-    if (req.method === 'GET' && route === '/health') return sendJson(res, 200, { ok: true, protocol: PROTOCOL });
+    if (req.method === 'GET' && route === '/health') return sendJson(res, 200, { ok: true, protocol: PROTOCOL, version: VERSION });
 
     // ---- web login ----
     if (route === '/auth/config' && req.method === 'GET') return sendJson(res, 200, { mode: auth.mode });
@@ -131,6 +136,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true }, { 'set-cookie': auth.clearCookie(req) });
     }
 
+    if (route.startsWith('/quick-connect/')) return await handleQuickConnect(req, res, route);
     if (await api.handle(req, res, url)) return;
     res.writeHead(404, baseHeaders(req)).end();
   } catch (e) {
@@ -165,9 +171,63 @@ function handleTokenSettings(req: http.IncomingMessage, res: http.ServerResponse
   }
   if (deviceToken.source === 'env') return sendJson(res, 409, { error: 'token_from_env' });
   const token = deviceToken.regenerate();
+  quick.clear(); // a code confirmed for the old token must not hand out the new one
   for (const c of wss.clients as Set<Conn>) if (c.byToken) c.close(4005, 'token changed');
   console.log('[hub] the device token was regenerated; devices using the old one were disconnected');
   return sendJson(res, 200, { token, source: deviceToken.source });
+}
+
+/**
+ * Quick Connect (docs/PROTOCOL.md): `start` and `poll` are for the device that signs in (no credentials, so
+ * any origin may call them); `check` and `approve` need the web login session or the device token.
+ */
+const QC_OPEN: Record<string, string> = { 'access-control-allow-origin': '*' };
+async function handleQuickConnect(req: http.IncomingMessage, res: http.ServerResponse, route: string) {
+  const step = route.slice('/quick-connect/'.length);
+  const open = step === 'start' || step === 'poll';
+  if (open && req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      ...baseHeaders(req), ...QC_OPEN,
+      'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600',
+    });
+    return res.end();
+  }
+  if (!['start', 'poll', 'check', 'approve'].includes(step)) return sendJson(res, 404, { error: 'not_found' });
+  const extra = open ? QC_OPEN : {};
+  if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' }, { ...extra, allow: 'POST' });
+  const wait = auth.blockedFor(req);
+  if (wait) return sendJson(res, 429, { error: 'too_many_failed_attempts' }, { ...extra, 'retry-after': String(wait) });
+  if (!open) {
+    const bearer = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || ''))?.[1];
+    const bySession = !bearer && !!auth.sessionFromReq(req);
+    if (!bySession && !(bearer && auth.tokenOk(bearer))) {
+      if (bearer) auth.penalize(req, 9);
+      return sendJson(res, 401, { error: 'unauthorized' });
+    }
+    if (bySession) {
+      const same = auth.sameSitePost(req); // a cookie travels with cross-site requests
+      if (!same.ok) return sendJson(res, same.status, { error: same.status === 415 ? 'json_required' : 'cross_site_request' });
+    }
+  }
+  let body;
+  try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'bad_json' }, extra); }
+
+  if (step === 'start') {
+    const out = quick.start(body.name, auth.clientIp(req));
+    return 'error' in out ? sendJson(res, 429, out, extra) : sendJson(res, 200, out, extra);
+  }
+  if (step === 'poll') {
+    const status = quick.poll(body.secret);
+    if (status === 'expired') return sendJson(res, 404, { status }, extra);
+    return sendJson(res, 200, status === 'approved' ? { status, token: deviceToken.get() } : { status }, extra);
+  }
+  const found = step === 'check' ? quick.check(body.code) : quick.approve(body.code);
+  if (!found) {
+    auth.penalize(req, 9); // ten wrong codes in a row lock this address out, like wrong passwords
+    return sendJson(res, 404, { error: 'invalid_code' });
+  }
+  if (step === 'approve') console.log(`[hub] Quick Connect: "${found.name}" was signed in`);
+  return sendJson(res, 200, step === 'approve' ? { ok: true, ...found } : found);
 }
 
 // Slow-loris protection: a request must arrive promptly, idle connections are dropped.

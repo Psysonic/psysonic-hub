@@ -1,4 +1,4 @@
-import { Cast, Monitor, Smartphone } from 'lucide-react';
+import { Cast, Monitor, Smartphone, Tv } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { hub } from '../../hub/HubConnection.ts';
@@ -6,6 +6,7 @@ import type { Device } from '../../types.ts';
 
 function OutputIcon({ device }: { device: Device }) {
   if (device.castFrom) return <Cast />;
+  if (device.kind === 'tv') return <Tv />;
   return device.kind === 'phone' ? <Smartphone /> : <Monitor />;
 }
 

@@ -119,3 +119,48 @@ svg.qr {
   opacity: 0.6;
   cursor: default;
 }
+
+/* Quick Connect: sign in a TV with the code it shows */
+.qc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.qc-form .sub {
+  margin: 0;
+}
+.qc-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.qc-form input.qc-code {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+.qc-question {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.qc-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.qc-done svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--ok);
+}
+.qc-question:focus,
+.qc-done:focus {
+  outline: none;
+}

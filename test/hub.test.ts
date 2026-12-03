@@ -51,6 +51,10 @@ assert.equal(sw.headers.get('cache-control'), 'no-cache');
 const swText = await sw.text();
 assert.doesNotMatch(swText, /['"]\/(auth|api|ws)/);
 
+// /health names the running version (from package.json)
+const health = await body(await fetch(`http://127.0.0.1:${PORT}/health`));
+assert.match(health.version, /^\d+\.\d+\.\d+/);
+
 const url = `ws://127.0.0.1:${PORT}/ws`;
 
 const connect = (deviceId, name, kind, token = TOKEN) =>

@@ -3,7 +3,7 @@
 
 export const PROTOCOL = 1;
 
-export type DeviceKind = 'desktop' | 'phone' | 'web';
+export type DeviceKind = 'desktop' | 'phone' | 'tv' | 'web';
 export type RepeatMode = 'off' | 'all' | 'one';
 
 export interface Device {
@@ -14,6 +14,8 @@ export interface Device {
   follower?: boolean;
   groupCapable?: boolean;
   castFrom?: string;
+  /** Volume is set on the device itself (phones, TVs): the hub drops volume commands to it. */
+  fixedVolume?: boolean;
   server: string[];
 }
 

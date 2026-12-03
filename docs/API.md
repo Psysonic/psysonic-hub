@@ -81,7 +81,7 @@ All bodies are JSON. By default a command goes to the active device; add `"devic
 |---|---|
 | `POST /api/play`, `/pause`, `/toggle`, `/next`, `/prev` | none |
 | `POST /api/seek` | `{"positionSec": 90}` or `{"delta": -10}` |
-| `POST /api/volume` | `{"volume": 0.5}` (0 to 1) or `{"delta": 0.05}` |
+| `POST /api/volume` | `{"volume": 0.5}` (0 to 1) or `{"delta": 0.05}`. Phones and TVs set their volume with their own buttons: for them the answer is `409 volume_on_device` (Cast receivers can be set) |
 | `POST /api/shuffle` | `{"value": true}`, `false` or `"toggle"` |
 | `POST /api/repeat` | `{"value": "off"}`, `"all"`, `"one"` or `"cycle"` |
 | `POST /api/transfer` | `{"device": "Laptop"}` — move playback there. Answers `409 server_mismatch` if that device uses a different music server or account. The handoff itself is asynchronous (the playing device saves its queue first), so check `/api/state` afterwards |
