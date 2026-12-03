@@ -277,7 +277,10 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     // Idle devices must not overwrite the "now playing" state of the active one.
     if (playing || id === activeId || !activeId) {
       lastState = { ...state, from: id, ts: Date.now() };
-      if (cover && cover.trackId !== lastState.trackId) cover = null;
+      // Only the playing device moving on drops the cover. An idle device that fills in while nothing
+      // plays (the phone lost its connection for a moment) must not: the phone comes back on the same
+      // track and does not upload it again.
+      if (cover && cover.trackId !== lastState.trackId && (playing || id === activeId)) cover = null;
       broadcast({ t: 'state', state: lastState }, id);
     }
     announceDevices();
@@ -491,6 +494,8 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     return true;
   }
   const getCover = (trackId: string) => (cover && (!trackId || trackId === cover.trackId) ? cover : null);
+  /** The current track and its cover art id, for fetching the cover when none was uploaded. */
+  const nowPlaying = () => (lastState?.trackId ? { trackId: lastState.trackId, coverArt: lastState.coverArt } : null);
 
   // ---- REST-facing helpers ----
   /** Where a device's playback is right now, from the state it last reported. */
@@ -520,7 +525,9 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
             duration_sec: s.durationSec ?? null,
             cover_url: cover && cover.trackId === s.trackId
               ? `${publicUrl}/api/cover?track=${encodeURIComponent(s.trackId)}&v=${cover.etag}`
-              : null,
+              : s.coverArt
+                ? `${publicUrl}/api/cover?track=${encodeURIComponent(s.trackId)}&v=a-${encodeURIComponent(s.coverArt)}`
+                : null,
           }
         : null,
       position_sec: pos === null ? null : Math.round(pos * 10) / 10,
@@ -635,7 +642,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   return {
     events, CATALOG, deviceList, broadcast, send,
     castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
-    updateSettings, setSyncConfig, setCover, getCover,
+    updateSettings, setSyncConfig, setCover, getCover, nowPlaying,
     snapshot, apiCommand, apiTransfer, resolveDevice,
     relaySettings: (cat: string, value: unknown, fromId: string) => broadcast({ t: 'settings', category: cat, value }, fromId),
     get sharedSettings() { return sharedSettings; },

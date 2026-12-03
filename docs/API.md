@@ -48,7 +48,7 @@ Errors are JSON: `{"error": "<code>"}` with the usual status (400, 401, 403, 404
 }
 ```
 
-`position_sec` is already advanced to the moment of the request while playing. `cover_url` is `null` when no cover is available. Without `HUB_PUBLIC_URL` the URL is relative (`/api/cover?...`).
+`position_sec` is already advanced to the moment of the request while playing. `cover_url` is `null` when the track has neither an uploaded cover nor a cover art id. Without `HUB_PUBLIC_URL` the URL is relative (`/api/cover?...`).
 
 ### `GET /api/devices`
 
@@ -60,7 +60,7 @@ Library artwork for a cover art id from a `browse-result`, as used by the web pa
 
 ### `GET /api/cover[?track=<id>]`
 
-The current track's cover image (`image/jpeg`, `image/png` or `image/webp`) with an `ETag`, or `404` when there is none. With `track` it only answers if that is the current track. The playing device uploads it, so it can arrive a moment after the track starts.
+The current track's cover image (`image/jpeg`, `image/png` or `image/webp`) with an `ETag`, or `404` when there is none. With `track` it only answers if that is the current track. The playing device uploads it, so it can arrive a moment after the track starts. Without an upload (the hub restarted, or the device reconnected mid-track) the hub fetches the track's artwork through a connected player like `GET /api/art`; it waits at most 3 seconds for that and answers `404` otherwise.
 
 ### `GET /api/events`
 

@@ -18,6 +18,9 @@ interface ApiDeps {
 
 const MAX_SSE = 20;
 const RATE_PER_MIN = 600;
+const COVER_FALLBACK_SIZE = 600;
+const COVER_FALLBACK_WAIT_MS = 3000; // a player that does not answer must not hold up the page
+const COVER_FALLBACK_MISS_MS = 30_000; // after a miss, do not ask the player again for a while
 
 export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
   const sse = new Set<ServerResponse>();
@@ -38,6 +41,33 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
     res.end(JSON.stringify(body));
   };
   const fail = (req: IncomingMessage, res: ServerResponse, status: number, error: string, extra?: Headers) => json(req, res, status, { error }, extra);
+
+  /**
+   * The current track's cover when the playing device has not uploaded one (the hub restarted, or the
+   * phone reconnected mid-track and only uploads on the next track): library artwork for the track's
+   * cover art id, fetched through a connected player. Null at once when that is not possible.
+   */
+  const coverMiss = new Map<string, number>(); // cover art id -> time of the last miss
+  async function coverFromLibrary(track: string) {
+    const now = hub.nowPlaying();
+    if (!now?.coverArt || (track && track !== now.trackId)) return null;
+    const { coverArt } = now;
+    if (Date.now() - (coverMiss.get(coverArt) ?? -Infinity) < COVER_FALLBACK_MISS_MS) return null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = Symbol('late'); // still on its way: it lands in the art cache, the next try gets it
+    const art = await Promise.race([
+      library.getArt(coverArt, COVER_FALLBACK_SIZE),
+      new Promise<typeof late>((resolve) => { timer = setTimeout(() => resolve(late), COVER_FALLBACK_WAIT_MS); }),
+    ]);
+    clearTimeout(timer);
+    if (art === late) return null;
+    if (art) coverMiss.delete(coverArt);
+    else {
+      coverMiss.set(coverArt, Date.now());
+      if (coverMiss.size > 100) coverMiss.delete(coverMiss.keys().next().value as string);
+    }
+    return art;
+  }
 
   // ---- live event stream (SSE) ----
   let sseTimer: NodeJS.Timeout | null = null;
@@ -112,7 +142,8 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
       if (route === 'devices') { json(req, res, 200, { devices: hub.snapshot().devices }); return true; }
       if (route === 'events') { openStream(req, res); return true; }
       if (route === 'cover') {
-        const c = hub.getCover(url.searchParams.get('track') || '');
+        const track = url.searchParams.get('track') || '';
+        const c = hub.getCover(track) ?? (await coverFromLibrary(track));
         if (!c) { fail(req, res, 404, 'no_cover'); return true; }
         if (req.headers['if-none-match'] === `"${c.etag}"`) {
           res.writeHead(304, { ...baseHeaders(req), ...cors(req), etag: `"${c.etag}"` });
