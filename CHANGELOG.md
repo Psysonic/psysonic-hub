@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-03
+
 ### Fixed
 
 - Psysonic on the desktop and on phones can confirm a TV's sign-in code. The hub turned these requests away before.

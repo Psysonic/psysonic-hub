@@ -1,6 +1,6 @@
 {
   "name": "psysonic-hub",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Self-hosted realtime hub for Psysonic: device switching, remote control, settings sync and a REST API",
   "license": "GPL-3.0-only",
   "private": true,
