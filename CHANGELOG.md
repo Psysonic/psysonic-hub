@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-03
+
 ### Fixed
 
 - The web page shows the playing track's cover again after the hub restarts or the playing phone reconnects. Before, it showed a music note until the next track.
