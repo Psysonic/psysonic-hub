@@ -1,0 +1,98 @@
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { hub } from '../../hub/HubConnection.ts';
+import { initialHubState, useHubStore } from '../../store/useHubStore.ts';
+import type { Device } from '../../types.ts';
+import { DevicesCard } from './DevicesCard.tsx';
+
+vi.mock('../../hub/HubConnection.ts', () => ({ hub: { transfer: vi.fn(), groupOutput: vi.fn() } }));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  useHubStore.setState(initialHubState);
+});
+
+const device = (over: Partial<Device>): Device => ({
+  id: 'd',
+  name: 'Player',
+  kind: 'desktop',
+  active: false,
+  server: [],
+  ...over,
+});
+const pc = (over: Partial<Device> = {}) => device({ id: 'pc', name: 'PC', active: true, groupCapable: true, ...over });
+const android = (over: Partial<Device> = {}) =>
+  device({ id: 'android', name: 'Android', kind: 'phone', groupCapable: true, ...over });
+const cast = (over: Partial<Device> = {}) =>
+  device({ id: 'cast', name: 'Living room', kind: 'phone', castFrom: 'Android', ...over });
+const tv = (over: Partial<Device> = {}) => device({ id: 'tv', name: 'TV', kind: 'tv', ...over });
+
+/** The "Play along" buttons: only beside devices that can join the playing device's group. */
+const joinButtons = (el: HTMLElement) => [...el.querySelectorAll('button.join')] as HTMLButtonElement[];
+
+it('marks the playing device with words, not a check box, and offers "Play along" only where a group is possible', () => {
+  useHubStore.setState({ devices: [pc(), android(), cast(), tv()] });
+  const { container, getByText } = render(<DevicesCard />);
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(getByText('devices.nowPlaying')).toBeTruthy();
+  const joins = joinButtons(container);
+  expect(joins).toHaveLength(1);
+  expect(joins[0].getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(joins[0]);
+  expect(hub.groupOutput).toHaveBeenCalledWith('android', true);
+});
+
+it('a tap on a tile always switches, also away from a playing group-capable device', () => {
+  useHubStore.setState({ devices: [pc(), android(), cast(), tv()] });
+  const { getByText } = render(<DevicesCard />);
+  fireEvent.click(getByText('Living room'));
+  expect(hub.transfer).toHaveBeenCalledWith('cast');
+  fireEvent.click(getByText('TV'));
+  expect(hub.transfer).toHaveBeenCalledWith('tv');
+});
+
+it('while a group plays: the leader says so, the follower can leave, a tap elsewhere switches', () => {
+  useHubStore.setState({ devices: [pc(), android({ follower: true }), cast()] });
+  const { container, getByText } = render(<DevicesCard />);
+  expect(getByText('devices.leadsGroup')).toBeTruthy();
+  const [leave] = joinButtons(container);
+  expect(leave.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(leave);
+  expect(hub.groupOutput).toHaveBeenCalledWith('android', false);
+  fireEvent.click(getByText('Living room'));
+  expect(hub.transfer).toHaveBeenCalledWith('cast');
+});
+
+it('offers no group while a Cast receiver or TV plays, or with a different music server', () => {
+  useHubStore.setState({ devices: [pc({ active: false }), android(), cast({ active: true })] });
+  const first = render(<DevicesCard />);
+  expect(joinButtons(first.container)).toHaveLength(0);
+  cleanup();
+  useHubStore.setState({ devices: [pc({ server: ['aaaaaaaa'] }), android({ server: ['bbbbbbbb'] })] });
+  const second = render(<DevicesCard />);
+  expect(joinButtons(second.container)).toHaveLength(0);
+});
+
+it('says when a switch did not happen, as a status message', () => {
+  useHubStore.setState({
+    devices: [pc(), tv()],
+    transferError: { to: 'tv', from: 'pc', reason: 'queue_save_failed', at: 0 },
+  });
+
+  const { getByRole } = render(<DevicesCard />);
+  const status = getByRole('status');
+  expect(status.textContent).toContain('devices.switchFailed');
+  expect(status.textContent).toContain('devices.failed.saveFailed');
+});
+
+it('explains a refused switch between different music servers or accounts', () => {
+  useHubStore.setState({
+    devices: [pc(), tv({ name: 'Psysonic TV' })],
+    transferError: { to: 'tv', from: 'pc', reason: 'server_mismatch', at: 0 },
+  });
+
+  const { getByRole } = render(<DevicesCard />);
+  expect(getByRole('status').textContent).toContain('devices.failed.serverMismatch');
+});

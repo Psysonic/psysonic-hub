@@ -11,6 +11,7 @@ export function welcomeState(m: WelcomeMessage, now = Date.now()): Partial<HubSt
     syncConfig: m.syncConfig ?? {},
     devices: m.devices.filter((d) => d.kind !== 'web'),
     queues: m.queues ?? {},
+    serverCheck: m.serverCheck !== false,
     ...(m.state ? { state: m.state, stateAt: now } : {}),
   };
 }

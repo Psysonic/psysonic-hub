@@ -152,4 +152,20 @@ describe('HubConnection', () => {
     ws.receive({ t: 'devices', devices: [] });
     expect(useHubStore.getState().queues).toEqual({});
   });
+
+  it('keeps a failed switch for the page, with the device that was playing, until the next switch', () => {
+    const hub = new HubConnection();
+    hub.connect();
+    const ws = FakeSocket.all[0];
+    ws.open();
+    ws.receive({ ...welcome, devices: [{ id: 'desk', name: 'Desk', kind: 'desktop', active: true, server: [] }] });
+
+    ws.receive({ t: 'transfer-failed', to: 'tv', reason: 'queue_save_failed' });
+    expect(useHubStore.getState().transferError).toMatchObject({ to: 'tv', from: 'desk', reason: 'queue_save_failed' });
+    hub.transfer('tv');
+    expect(useHubStore.getState().transferError).toBeNull();
+    expect(ws.sent.at(-1)).toEqual({ t: 'transfer', to: 'tv' });
+    hub.groupOutput('desk', true);
+    expect(ws.sent.at(-1)).toEqual({ t: 'group-output', to: 'desk', enabled: true });
+  });
 });
