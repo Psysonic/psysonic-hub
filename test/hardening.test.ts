@@ -169,17 +169,21 @@ const playing = (extra = {}) => ({ t: 'state', state: { trackId: 't1', title: 'T
   assert.ok(!has(B, 'takeover'), 'no takeover after a failed save');
   assert.equal(last(A, 'command')?.action, 'play', 'the old device is told to carry on');
 
-  // no answer at all -> cancelled after the timeout (not silently pushed through)
+  // no answer at all -> after the timeout the old device is paused and the target starts from the last state
   send(A, playing());
   await wait();
   clear(A, B, R);
   send(R, { t: 'transfer', to: 'dev-b-0003' });
   await wait(900);
-  assert.equal(last(R, 'transfer-failed').reason, 'timeout');
-  assert.ok(!has(B, 'takeover'));
+  assert.equal(last(A, 'command')?.action, 'pause', 'the silent device is told to pause');
+  assert.equal(last(B, 'takeover')?.state.trackId, 't1', 'the target starts from the last known state');
+  assert.ok(!has(R, 'transfer-failed'));
+  clear(A, B, R);
   send(A, { t: 'yielded', to: 'dev-b-0003' }); // too late: ignored
   await wait();
   assert.ok(!has(B, 'takeover'));
+  send(B, playing()); // B plays now; the next case starts from A again
+  await wait();
 
   // the target could not load the queue: nobody plays, the requester hears about it
   send(A, playing());

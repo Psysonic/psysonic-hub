@@ -115,5 +115,19 @@
   "empty.connect": "Player verbinden",
   "queue.empty": "Nichts in der Warteschlange",
   "queue.emptyHint": "Album, Playlist oder Song aus der Bibliothek wählen, um zu starten.",
-  "library.index": "Zu Buchstabe springen"
+  "library.index": "Zu Buchstabe springen",
+  "devices.nowPlaying": "Spielt",
+  "devices.leadsGroup": "Führt Gruppe",
+  "devices.playAlong": "Mitspielen",
+  "devices.playingAlong": "Spielt mit",
+  "devices.joinGroupOf": "{{name}} mitspielen lassen",
+  "devices.leaveGroupOf": "{{name}} nicht mehr mitspielen lassen",
+  "devices.switchFailed": "Wechsel zu {{name}} hat nicht geklappt.",
+  "devices.unknown": "das Gerät",
+  "devices.failed.serverMismatch": "{{name}} nutzt einen anderen Musikserver oder ein anderes Konto als {{from}}.",
+  "devices.failed.saveFailed": "{{from}} konnte seine Warteschlange nicht speichern.",
+  "devices.failed.syncDisabled": "In Psysonic auf {{from}} ist der Abgleich der Warteschlange aus.",
+  "devices.failed.loadFailed": "{{name}} konnte die Warteschlange nicht laden.",
+  "devices.failed.cannotPlay": "{{name}} kann keine Musik abspielen.",
+  "devices.failed.noAnswer": "{{from}} hat nicht geantwortet."
 }

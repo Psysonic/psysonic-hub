@@ -91,8 +91,16 @@ export class HubConnection {
     this.send({ t: 'command', to, action, args });
   }
 
+  /** Moves playback to `to` (a running group ends). */
   transfer(to: string): void {
+    set({ transferError: null });
     this.send({ t: 'transfer', to });
+  }
+
+  /** Adds `to` to the group of the playing device, or takes it out. */
+  groupOutput(to: string, enabled: boolean): void {
+    set({ transferError: null });
+    this.send({ t: 'group-output', to, enabled });
   }
 
   setSync(category: string, enabled: boolean): void {
@@ -136,6 +144,11 @@ export class HubConnection {
         return set({ syncConfig: m.config ?? {} });
       case 'browse-result':
         return this.answerBrowse(m.rid, { result: m.result, error: m.error });
+
+      case 'transfer-failed': {
+        const from = useHubStore.getState().devices.find((d) => d.active)?.id;
+        return set({ transferError: { to: String(m.to), from, reason: String(m.reason), at: Date.now() } });
+      }
     }
   }
 

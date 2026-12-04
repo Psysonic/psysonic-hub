@@ -30,6 +30,18 @@ export interface HubState {
   welcomed: boolean;
   /** Which page of the remote is shown. */
   page: Page;
+  /** The hub checks that grouped devices use the same music server + account. */
+  serverCheck: boolean;
+  /** The last switch this page asked for that did not happen (shown under Play on). */
+  transferError: TransferError | null;
+}
+
+export interface TransferError {
+  /** The device playback should have moved to, and the one that was playing then. */
+  to: string;
+  from?: string;
+  reason: string;
+  at: number;
 }
 
 export const initialHubState: HubState = {
@@ -44,6 +56,8 @@ export const initialHubState: HubState = {
   syncConfig: {},
   welcomed: false,
   page: 'remote',
+  serverCheck: true,
+  transferError: null,
 };
 
 /** What the hub told this page. Written by the connection, read by the components. */

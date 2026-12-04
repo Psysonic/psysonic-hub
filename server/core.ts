@@ -347,7 +347,8 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
         if (lastState) lastState = { ...lastState, playing: false, ts: Date.now() };
       }
       command(id, 'pause', null, by);
-    } else if (enabled && id !== activeId && capable.has(id) && compatible(activeId, id)) {
+    } else if (enabled && id !== activeId && capable.has(id) && capable.has(activeId) && compatible(activeId, id)) {
+      // Only a group-capable player leads a group: a Cast receiver or TV app plays on its own.
       followers.add(id);
     } else if (!enabled && followers.has(id)) {
       removeFollower(id);
@@ -376,9 +377,10 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
    * - Both ends must use the same music server + account, because the queue travels through that
    *   server (refused with `server_mismatch` otherwise).
    * - If another device is playing it is asked to pause and SAVE its queue position ("yield"), and
-   *   the target only starts once that save is confirmed. If the save fails, or nothing answers
-   *   within the timeout, the transfer is cancelled (and the old device resumes) instead of letting
-   *   the target load an outdated queue.
+   *   the target only starts once that save is confirmed. If the save fails (`yielded ok: false`),
+   *   the transfer is cancelled (and the old device resumes) instead of letting the target load an
+   *   outdated queue. If nothing answers within the timeout, the old device is told to pause and the
+   *   target starts from the last state the hub knows.
    * Returns { ok: true } or { error }.
    */
   function transfer(toId: string, byId: string, fresh = false): { ok?: true; error?: string } {
@@ -423,7 +425,14 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       });
       announceDevices();
     };
-    pending = { to: toId, prevId, timer: setTimeout(() => abort('timeout'), yieldTimeoutMs), finish, abort };
+    // No answer in time (an app that does not know `yield`, or one that hangs): the user asked for the
+    // switch, so stop the old device and start the target from the last state the hub knows.
+    const timedOut = () => {
+      if (pending?.to !== toId) return;
+      if (prevId) command(prevId, 'pause', null, 'hub');
+      finish();
+    };
+    pending = { to: toId, prevId, timer: setTimeout(timedOut, yieldTimeoutMs), finish, abort };
     if (!prevId) finish();
     else send(devices.get(prevId)!.ws, { t: 'yield', to: toId, from: byId });
     return { ok: true };
