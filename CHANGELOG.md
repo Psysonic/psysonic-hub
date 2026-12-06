@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-06
+
 ### Changed
 
 - Play On is clearer about groups. The playing device says "Playing", or "Leads group" while others play along. Devices that can join have a "Play along" button instead of a check box. A tap on a device always moves playback there and ends a group.
