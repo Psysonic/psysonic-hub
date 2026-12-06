@@ -7,6 +7,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - Play On is clearer about groups. The playing device says "Playing", or "Leads group" while others play along. Devices that can join have a "Play along" button instead of a check box. A tap on a device always moves playback there and ends a group.
+- New versions can come out as a release candidate first. Its image is only tagged `X.Y.Z-rc.N`, so `latest` and `X.Y` stay on the last release until the version is final.
 
 ### Fixed
 
