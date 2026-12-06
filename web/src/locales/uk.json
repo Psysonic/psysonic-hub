@@ -155,5 +155,20 @@
   "empty.connect": "Під’єднати плеєр",
   "queue.empty": "Черга порожня",
   "queue.emptyHint": "Виберіть альбом, плейлист або трек у медіатеці, щоб почати.",
-  "library.index": "Перейти до літери"
+  "library.index": "Перейти до літери",
+  "devices.nowPlaying": "Грає",
+  "devices.leadsGroup": "Веде групу",
+  "devices.playAlong": "Разом",
+  "devices.playingAlong": "У групі",
+  "devices.joinGroupOf": "Разом: {{name}}",
+  "devices.leaveGroupOf": "У групі: {{name}}",
+  "devices.switchFailed": "Не вдалося перемкнутися на {{name}}.",
+  "devices.unknown": "пристрій",
+  "devices.failed.serverMismatch": "{{name}} використовує інший музичний сервер або обліковий запис, ніж {{from}}.",
+  "devices.failed.saveFailed": "Не вдалося зберегти чергу на {{from}}.",
+  "devices.failed.syncDisabled": "У Psysonic на {{from}} вимкнено синхронізацію черги.",
+  "devices.failed.loadFailed": "Не вдалося завантажити чергу на {{name}}.",
+  "devices.failed.cannotPlay": "На {{name}} не можна відтворювати музику.",
+  "devices.failed.noAnswer": "{{from}} не відповідає.",
+  "devices.failed.startedElsewhere": "Тим часом почалося відтворення на {{from}}."
 }

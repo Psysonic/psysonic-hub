@@ -155,5 +155,20 @@
   "empty.connect": "Conectar un reproductor",
   "queue.empty": "No hay nada en la cola",
   "queue.emptyHint": "Elegí un álbum, una lista o una canción de la biblioteca para empezar.",
-  "library.index": "Ir a la letra"
+  "library.index": "Ir a la letra",
+  "devices.nowPlaying": "Sonando",
+  "devices.leadsGroup": "Lidera grupo",
+  "devices.playAlong": "Unirse",
+  "devices.playingAlong": "En el grupo",
+  "devices.joinGroupOf": "Unirse: {{name}}",
+  "devices.leaveGroupOf": "En el grupo: {{name}}",
+  "devices.switchFailed": "No se pudo cambiar a {{name}}.",
+  "devices.unknown": "el dispositivo",
+  "devices.failed.serverMismatch": "{{name}} usa otro servidor de música u otra cuenta que {{from}}.",
+  "devices.failed.saveFailed": "{{from}} no pudo guardar su cola.",
+  "devices.failed.syncDisabled": "La sincronización de la cola está desactivada en Psysonic en {{from}}.",
+  "devices.failed.loadFailed": "{{name}} no pudo cargar la cola.",
+  "devices.failed.cannotPlay": "{{name}} no puede reproducir música.",
+  "devices.failed.noAnswer": "{{from}} no respondió.",
+  "devices.failed.startedElsewhere": "Mientras tanto, {{from}} empezó a reproducir."
 }

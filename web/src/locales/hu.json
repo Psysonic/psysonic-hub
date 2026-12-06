@@ -153,5 +153,20 @@
   "empty.connect": "Lejátszó csatlakoztatása",
   "queue.empty": "A sor üres",
   "queue.emptyHint": "Válassz egy albumot, lejátszási listát vagy dalt a könyvtárból a kezdéshez.",
-  "library.index": "Ugrás betűre"
+  "library.index": "Ugrás betűre",
+  "devices.nowPlaying": "Lejátszás",
+  "devices.leadsGroup": "Csoportvezető",
+  "devices.playAlong": "Csatlakozás",
+  "devices.playingAlong": "Csoportban",
+  "devices.joinGroupOf": "Csatlakozás: {{name}}",
+  "devices.leaveGroupOf": "Csoportban: {{name}}",
+  "devices.switchFailed": "Nem sikerült átváltani ide: {{name}}.",
+  "devices.unknown": "az eszköz",
+  "devices.failed.serverMismatch": "{{name}} más zeneszervert vagy fiókot használ, mint {{from}}.",
+  "devices.failed.saveFailed": "Nem sikerült menteni a sort ezen az eszközön: {{from}}.",
+  "devices.failed.syncDisabled": "A sor szinkronizálása ki van kapcsolva a Psysonicban ezen az eszközön: {{from}}.",
+  "devices.failed.loadFailed": "Nem sikerült betölteni a sort ezen az eszközön: {{name}}.",
+  "devices.failed.cannotPlay": "{{name}} nem tud zenét lejátszani.",
+  "devices.failed.noAnswer": "{{from}} nem válaszolt.",
+  "devices.failed.startedElsewhere": "Közben elindult a lejátszás itt: {{from}}."
 }

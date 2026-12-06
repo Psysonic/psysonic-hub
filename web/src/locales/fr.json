@@ -154,5 +154,20 @@
   "empty.connect": "Connecter un lecteur",
   "queue.empty": "File vide",
   "queue.emptyHint": "Choisissez un album, une playlist ou un morceau dans la bibliothèque pour commencer.",
-  "library.index": "Aller à la lettre"
+  "library.index": "Aller à la lettre",
+  "devices.nowPlaying": "En lecture",
+  "devices.leadsGroup": "Mène le groupe",
+  "devices.playAlong": "Lire aussi",
+  "devices.playingAlong": "Lit aussi",
+  "devices.joinGroupOf": "Lire aussi sur {{name}}",
+  "devices.leaveGroupOf": "Lit aussi : {{name}}",
+  "devices.switchFailed": "Impossible de passer à {{name}}.",
+  "devices.unknown": "l’appareil",
+  "devices.failed.serverMismatch": "{{name}} utilise un autre serveur de musique ou un autre compte que {{from}}.",
+  "devices.failed.saveFailed": "{{from}} n’a pas pu enregistrer sa file.",
+  "devices.failed.syncDisabled": "La synchronisation de la file est désactivée dans Psysonic sur {{from}}.",
+  "devices.failed.loadFailed": "{{name}} n’a pas pu charger la file.",
+  "devices.failed.cannotPlay": "{{name}} ne peut pas lire de musique.",
+  "devices.failed.noAnswer": "{{from}} n’a pas répondu.",
+  "devices.failed.startedElsewhere": "Entre-temps, la lecture a démarré sur {{from}}."
 }

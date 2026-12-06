@@ -154,5 +154,20 @@
   "empty.connect": "Conectează un player",
   "queue.empty": "Coada este goală",
   "queue.emptyHint": "Alege un album, un playlist sau o piesă din bibliotecă pentru a începe.",
-  "library.index": "Salt la literă"
+  "library.index": "Salt la literă",
+  "devices.nowPlaying": "Redă",
+  "devices.leadsGroup": "Lider de grup",
+  "devices.playAlong": "Alătură-te",
+  "devices.playingAlong": "În grup",
+  "devices.joinGroupOf": "Alătură-te: {{name}}",
+  "devices.leaveGroupOf": "În grup: {{name}}",
+  "devices.switchFailed": "Nu s-a putut comuta pe {{name}}.",
+  "devices.unknown": "dispozitivul",
+  "devices.failed.serverMismatch": "{{name}} folosește alt server de muzică sau alt cont decât {{from}}.",
+  "devices.failed.saveFailed": "Coada nu a putut fi salvată pe {{from}}.",
+  "devices.failed.syncDisabled": "Sincronizarea cozii este dezactivată în Psysonic pe {{from}}.",
+  "devices.failed.loadFailed": "Coada nu a putut fi încărcată pe {{name}}.",
+  "devices.failed.cannotPlay": "{{name}} nu poate reda muzică.",
+  "devices.failed.noAnswer": "{{from}} nu a răspuns.",
+  "devices.failed.startedElsewhere": "Între timp, redarea a început pe {{from}}."
 }

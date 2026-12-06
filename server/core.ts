@@ -32,7 +32,8 @@ interface PendingTransfer {
   prevId: string | null;
   timer: NodeJS.Timeout;
   finish: () => void;
-  abort: (reason: string) => void;
+  /** Cancel the transfer and tell whoever asked. `resume`: the old device plays on where it was. */
+  abort: (reason: string, resume?: boolean) => void;
 }
 export interface ApiResult { status: number; [key: string]: unknown }
 export interface HubOptions { dataDir?: string; maxDevices?: number; serverCheck?: boolean; yieldTimeoutMs?: number }
@@ -284,7 +285,17 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       broadcast({ t: 'state', state: lastState }, id);
     }
     announceDevices();
+    if (playing) supersedeTransfer(id);
     events.emit('change', 'state');
+  }
+
+  /**
+   * Play was pressed on a third device while a switch still waits for the old device to yield: the
+   * newest Play wins. The switch is cancelled, so the target does not start on top of it, and the old
+   * device stays paused. Runs after the new device is announced as active, so the requester can name it.
+   */
+  function supersedeTransfer(id: string) {
+    if (pending && id !== pending.to && id !== pending.prevId) pending.abort('started_elsewhere', false);
   }
 
   /** A player's queue changed: keep it and pass it on (remotes show the active device's queue). */
@@ -401,12 +412,12 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const prevId = activeId && activeId !== toId && devices.has(activeId) ? activeId : null;
     const wasPlaying = !!(prevId && lastState?.from === prevId && lastState.playing);
 
-    const abort = (reason: string) => {
+    const abort = (reason: string, resume = true) => {
       const p = pending;
       if (p?.to !== toId) return;
       clearTimeout(p.timer);
       pending = null;
-      if (wasPlaying && prevId) command(prevId, 'play', null, 'hub'); // carry on where it was
+      if (resume && wasPlaying && prevId) command(prevId, 'play', null, 'hub'); // carry on where it was
       notify(byId, { t: 'transfer-failed', to: toId, reason });
     };
     const finish = () => {

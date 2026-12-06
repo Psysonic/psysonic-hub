@@ -87,6 +87,16 @@ it('says when a switch did not happen, as a status message', () => {
   expect(status.textContent).toContain('devices.failed.saveFailed');
 });
 
+it('says when Play on another device cancelled the switch', () => {
+  useHubStore.setState({
+    devices: [pc({ active: false }), tv(), android({ active: true })],
+    transferError: { to: 'tv', from: 'android', reason: 'started_elsewhere', at: 0 },
+  });
+
+  const { getByRole } = render(<DevicesCard />);
+  expect(getByRole('status').textContent).toContain('devices.failed.startedElsewhere');
+});
+
 it('explains a refused switch between different music servers or accounts', () => {
   useHubStore.setState({
     devices: [pc(), tv({ name: 'Psysonic TV' })],

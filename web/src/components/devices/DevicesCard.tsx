@@ -23,6 +23,7 @@ const REASONS: Record<string, string> = {
   cast_timeout: 'devices.failed.loadFailed',
   device_cannot_play: 'devices.failed.cannotPlay',
   timeout: 'devices.failed.noAnswer',
+  started_elsewhere: 'devices.failed.startedElsewhere',
 };
 
 export function DevicesCard() {

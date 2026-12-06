@@ -153,5 +153,20 @@
   "empty.connect": "Koble til en spiller",
   "queue.empty": "Køen er tom",
   "queue.emptyHint": "Velg et album, en spilleliste eller en sang fra biblioteket for å starte.",
-  "library.index": "Gå til bokstav"
+  "library.index": "Gå til bokstav",
+  "devices.nowPlaying": "Spiller",
+  "devices.leadsGroup": "Leder gruppen",
+  "devices.playAlong": "Spill med",
+  "devices.playingAlong": "Spiller med",
+  "devices.joinGroupOf": "Spill med på {{name}}",
+  "devices.leaveGroupOf": "Spiller med: {{name}}",
+  "devices.switchFailed": "Kunne ikke bytte til {{name}}.",
+  "devices.unknown": "enheten",
+  "devices.failed.serverMismatch": "{{name}} bruker en annen musikkserver eller konto enn {{from}}.",
+  "devices.failed.saveFailed": "{{from}} kunne ikke lagre køen sin.",
+  "devices.failed.syncDisabled": "Synkronisering av køen er slått av i Psysonic på {{from}}.",
+  "devices.failed.loadFailed": "{{name}} kunne ikke laste køen.",
+  "devices.failed.cannotPlay": "{{name}} kan ikke spille musikk.",
+  "devices.failed.noAnswer": "{{from}} svarte ikke.",
+  "devices.failed.startedElsewhere": "{{from}} har begynt å spille i mellomtiden."
 }

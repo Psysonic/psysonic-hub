@@ -153,5 +153,20 @@
   "empty.connect": "Σύνδεση συσκευής αναπαραγωγής",
   "queue.empty": "Η ουρά είναι άδεια",
   "queue.emptyHint": "Επιλέξτε ένα άλμπουμ, μια λίστα ή ένα κομμάτι από τη βιβλιοθήκη για να ξεκινήσετε.",
-  "library.index": "Μετάβαση σε γράμμα"
+  "library.index": "Μετάβαση σε γράμμα",
+  "devices.nowPlaying": "Παίζει",
+  "devices.leadsGroup": "Επικεφαλής",
+  "devices.playAlong": "Μαζί",
+  "devices.playingAlong": "Στην ομάδα",
+  "devices.joinGroupOf": "Μαζί: {{name}}",
+  "devices.leaveGroupOf": "Στην ομάδα: {{name}}",
+  "devices.switchFailed": "Η μετάβαση στο {{name}} δεν ήταν δυνατή.",
+  "devices.unknown": "συσκευή",
+  "devices.failed.serverMismatch": "Το {{name}} χρησιμοποιεί διαφορετικό διακομιστή μουσικής ή λογαριασμό από το {{from}}.",
+  "devices.failed.saveFailed": "Δεν ήταν δυνατή η αποθήκευση της ουράς στο {{from}}.",
+  "devices.failed.syncDisabled": "Στο {{from}} ο συγχρονισμός της ουράς είναι απενεργοποιημένος στο Psysonic.",
+  "devices.failed.loadFailed": "Δεν ήταν δυνατή η φόρτωση της ουράς στο {{name}}.",
+  "devices.failed.cannotPlay": "Το {{name}} δεν μπορεί να παίξει μουσική.",
+  "devices.failed.noAnswer": "Δεν υπάρχει απάντηση από το {{from}}.",
+  "devices.failed.startedElsewhere": "Στο μεταξύ ξεκίνησε η αναπαραγωγή στο {{from}}."
 }
