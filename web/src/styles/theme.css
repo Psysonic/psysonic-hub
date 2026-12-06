@@ -17,6 +17,7 @@
   --border-subtle: #313244;
   --on-accent: #11111b;
   --danger: #f38ba8;
+  --warn: #fab387;
   --ok: #a6e3a1;
   --radius: 16px;
   --radius-sm: 10px;
@@ -39,6 +40,7 @@
     --border-subtle: #ccd0da;
     --on-accent: #ffffff;
     --danger: #d20f39;
+    --warn: #fe640b;
     --ok: #40a02b;
   }
 }

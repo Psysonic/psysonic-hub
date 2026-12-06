@@ -46,6 +46,21 @@ input[type='search']:focus {
   width: 100%;
   margin-top: 12px;
 }
+/* "Forgot your password?" under the sign-in button */
+.forgot {
+  margin-top: 14px;
+}
+.forgot summary {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.forgot .sub {
+  margin: 8px 0 0;
+}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

@@ -7,7 +7,7 @@ The hub reads its settings from the `.env` file next to `compose.yaml` (start fr
 | Variable | Required | What it does |
 |---|---|---|
 | `HUB_TOKEN` | no | The device token the Psysonic apps sign in with, 16+ characters. Without it the hub generates one (see above); when set, it always wins and cannot be regenerated from the page. |
-| `HUB_USER`, `HUB_PASSWORD` | no | Web page login. Password 10+ characters. If unset, the page asks for the device token. |
+| `HUB_USER`, `HUB_PASSWORD` | no | Web page login. Password 10+ characters. If unset, the page asks for the device token, and the first password can be set under Settings. A password changed in the page is kept (hashed) in the data volume and replaces these until you change them: a new `HUB_USER` or `HUB_PASSWORD` here wins again, which is the way back in if you forgot the page's password. |
 | `API_TOKEN` | no | Full control over the REST API. 24+ characters. API control is off without it. |
 | `API_TOKEN_READONLY` | no | Read-only API access (state, devices, cover art, events). |
 | `HUB_PUBLIC_URL` | no | Makes `cover_url` in the API an absolute link, e.g. `https://hub.example.com`. |

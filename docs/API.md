@@ -16,6 +16,8 @@ Send `Authorization: Bearer <token>`.
 
 The device token itself is read and regenerated at `/settings/token` (`GET`, and `POST` to regenerate), for the web page's Settings. It accepts the web login session or the device token, never the API tokens; regenerating disconnects every device signed in with the old token, and answers `409 token_from_env` when `HUB_TOKEN` sets it.
 
+The web password is shown and changed at `/settings/password`, also for the web page's Settings and never with the API tokens. `GET` says who signs in and where the password comes from. `POST {current, next}` changes it; only the signed-in page may do that, and a wrong `current` counts towards the lockout. It answers `403 wrong_password`, `400 password_too_short` (12+ characters), `password_too_long`, `password_too_common` or `password_same_as_token`, and `409 no_data_dir` without a data dir. Every other login session ends. Without a password (token mode) the device token may `POST {user, next}` once to set the first one.
+
 Errors are JSON: `{"error": "<code>"}` with the usual status (400, 401, 403, 404, 409, 413, 429).
 
 ## Read
