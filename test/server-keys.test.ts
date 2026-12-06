@@ -5,29 +5,8 @@ import { spawn } from 'node:child_process';
 
 import WebSocket from 'ws';
 
+import { serverKey } from './serverKeyRef.ts';
 import type { TestProc, TestSocket } from './types.ts';
-
-/** Reference implementation, same steps as the apps (WebCrypto). */
-function normalizeUrl(raw: string): string {
-  try {
-    const u = new URL(raw.trim());
-    return `${u.protocol}//${u.host.toLowerCase()}${u.pathname.replace(/\/+$/, '')}`;
-  } catch {
-    return raw.trim().toLowerCase().replace(/\/+$/, '');
-  }
-}
-
-async function serverKey(token: string, url: string, user: string): Promise<string> {
-  const enc = new TextEncoder();
-  const secret = `${normalizeUrl(url)}\n${user.trim().toLowerCase()}`;
-  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(`psysonic-hub-server-key:${token.trim()}`), iterations: 100_000 },
-    base,
-    256,
-  );
-  return Buffer.from(bits).toString('hex');
-}
 
 // ---- the test vector (also in docs/PROTOCOL.md) ----
 const VECTOR = {

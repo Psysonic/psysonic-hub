@@ -170,5 +170,12 @@
   "devices.failed.loadFailed": "Не удалось загрузить очередь на {{name}}.",
   "devices.failed.cannotPlay": "На {{name}} нельзя воспроизводить музыку.",
   "devices.failed.noAnswer": "{{from}} не отвечает.",
-  "devices.failed.startedElsewhere": "Тем временем началось воспроизведение на {{from}}."
+  "devices.failed.startedElsewhere": "Тем временем началось воспроизведение на {{from}}.",
+  "devices.room.unnamed": "Музыкальный сервер",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "В пульте",
+  "devices.room.showHere": "Показать в пульте",
+  "devices.room.tapShows": "Показывает этот музыкальный сервер в пульте. Музыка остаётся на месте.",
+  "devices.room.playing": "Играет: {{track}}",
+  "devices.room.paused": "На паузе: {{track}}"
 }

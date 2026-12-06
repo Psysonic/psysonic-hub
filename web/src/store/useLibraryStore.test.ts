@@ -190,15 +190,29 @@ describe('the library player going away', () => {
 describe('libraryPlayerOf', () => {
   const desk = { id: 'desk', name: 'Desk', kind: 'desktop' as const, active: false, server: [] };
   const phone = { id: 'phone', name: 'Phone', kind: 'phone' as const, active: true, server: [] };
+  const noRooms = { rooms: [], view: null, defaultRoom: null };
 
   it('shows the playing device, else the first one', () => {
-    expect(libraryPlayerOf({ status: 'connected', devices: [desk, phone] })).toBe('phone');
-    expect(libraryPlayerOf({ status: 'connected', devices: [desk] })).toBe('desk');
+    expect(libraryPlayerOf({ ...noRooms, status: 'connected', devices: [desk, phone] })).toBe('phone');
+    expect(libraryPlayerOf({ ...noRooms, status: 'connected', devices: [desk] })).toBe('desk');
+  });
+
+  it('shows the library of the room the remote shows: another music server is another library', () => {
+    const rooms = [
+      { id: 'r-a', active: 'phone' },
+      { id: 'r-b', active: null },
+    ];
+    const devices = [
+      { ...desk, room: 'r-b' },
+      { ...phone, room: 'r-a' },
+    ];
+    expect(libraryPlayerOf({ rooms, view: 'r-b', defaultRoom: 'r-a', status: 'connected', devices })).toBe('desk');
+    expect(libraryPlayerOf({ rooms, view: null, defaultRoom: 'r-a', status: 'connected', devices })).toBe('phone');
   });
 
   it('has no player while the page is not connected, so the library reloads after reconnecting', () => {
-    expect(libraryPlayerOf({ status: 'reconnecting', devices: [desk, phone] })).toBe('');
-    expect(libraryPlayerOf({ status: 'signedOut', devices: [desk] })).toBe('');
+    expect(libraryPlayerOf({ ...noRooms, status: 'reconnecting', devices: [desk, phone] })).toBe('');
+    expect(libraryPlayerOf({ ...noRooms, status: 'signedOut', devices: [desk] })).toBe('');
   });
 });
 

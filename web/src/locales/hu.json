@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "Nem sikerült betölteni a sort ezen az eszközön: {{name}}.",
   "devices.failed.cannotPlay": "{{name}} nem tud zenét lejátszani.",
   "devices.failed.noAnswer": "{{from}} nem válaszolt.",
-  "devices.failed.startedElsewhere": "Közben elindult a lejátszás itt: {{from}}."
+  "devices.failed.startedElsewhere": "Közben elindult a lejátszás itt: {{from}}.",
+  "devices.room.unnamed": "Zeneszerver",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "A távirányítóban",
+  "devices.room.showHere": "Megjelenítés a távirányítóban",
+  "devices.room.tapShows": "Ezt a zeneszervert mutatja a távirányítóban. A zene ott marad, ahol van.",
+  "devices.room.playing": "Lejátszás: {{track}}",
+  "devices.room.paused": "Szüneteltetve: {{track}}"
 }

@@ -167,5 +167,12 @@
   "devices.failed.loadFailed": "{{name}} 无法加载队列。",
   "devices.failed.cannotPlay": "{{name}} 无法播放音乐。",
   "devices.failed.noAnswer": "{{from}} 没有响应。",
-  "devices.failed.startedElsewhere": "在此期间 {{from}} 已开始播放。"
+  "devices.failed.startedElsewhere": "在此期间 {{from}} 已开始播放。",
+  "devices.room.unnamed": "音乐服务器",
+  "devices.room.numbered": "{{name}}（{{n}}）",
+  "devices.room.shown": "遥控中",
+  "devices.room.showHere": "在遥控中显示",
+  "devices.room.tapShows": "在遥控中显示此音乐服务器。音乐不会转移。",
+  "devices.room.playing": "播放中：{{track}}",
+  "devices.room.paused": "已暂停：{{track}}"
 }

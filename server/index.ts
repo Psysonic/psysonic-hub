@@ -322,7 +322,7 @@ wss.on('connection', (ws, req) => {
       }
       if (typeof m.deviceId !== 'string' || !/^[\w-]{4,64}$/.test(m.deviceId)) return ws.close(4006, 'bad deviceId');
       const kind = !byToken ? 'web' : m.kind; // a session login is always a web remote
-      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, castFrom: m.castFrom, castId: m.castId, groupCapable: m.groupCapable === true, server: m.server });
+      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, castFrom: m.castFrom, castId: m.castId, groupCapable: m.groupCapable === true, server: m.server, serverName: m.serverName });
       if (joined.error) return ws.close(4007, joined.error);
       clearTimeout(helloTimer);
       id = m.deviceId;
@@ -355,7 +355,7 @@ wss.on('connection', (ws, req) => {
         case 'takeover-failed':
           return remoteOnly ? undefined : hub.takeoverFailed(id, m.reason);
         case 'server': // the user switched music server/account on this device
-          return remoteOnly ? undefined : hub.setServer(id, m.server);
+          return remoteOnly ? undefined : hub.setServer(id, m.server, m.serverName);
         case 'queue-changed': // only to devices that share this device's music server + account
           return remoteOnly ? undefined : hub.relayToCompatible(id, { t: 'queue-changed', from: id });
         case 'cover':

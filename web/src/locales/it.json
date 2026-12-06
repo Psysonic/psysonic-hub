@@ -169,5 +169,12 @@
   "devices.failed.loadFailed": "Non è stato possibile caricare la coda su {{name}}.",
   "devices.failed.cannotPlay": "{{name}} non può riprodurre musica.",
   "devices.failed.noAnswer": "{{from}} non ha risposto.",
-  "devices.failed.startedElsewhere": "Nel frattempo è partita la riproduzione su {{from}}."
+  "devices.failed.startedElsewhere": "Nel frattempo è partita la riproduzione su {{from}}.",
+  "devices.room.unnamed": "Server musicale",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "Nel telecomando",
+  "devices.room.showHere": "Mostra nel telecomando",
+  "devices.room.tapShows": "Mostra questo server musicale nel telecomando. La musica resta dov’è.",
+  "devices.room.playing": "Riproduce: {{track}}",
+  "devices.room.paused": "In pausa: {{track}}"
 }

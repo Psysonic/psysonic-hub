@@ -9,6 +9,7 @@ Every version has its own section. The section of a version becomes the text of 
 - Change the web password in the web page under Settings, without editing `.env` or restarting. The page suggests a strong password on request, shows how strong yours is and warns when the current one is easy to guess. You stay signed in, other browsers are signed out, and the Psysonic apps are not affected.
 - No password in `.env` needed: sign in once with the device token and set a user name and password under Settings.
 - Forgot the password? The sign-in page explains the way back in: a new `HUB_PASSWORD` in `.env` replaces the one set in the page.
+- Several music servers or accounts on one hub: each one plays on its own. Play on one server no longer pauses a device that plays from another. Play On shows one group per server, named as the server is named in Psysonic ("Music server" when it has no name, numbered when two have the same name). The remote shows one server at a time; a tap on a device of another server or on "Show in remote" switches to it, and no music moves between servers. Apps and the API learn the rooms from the hub (`rooms` in docs/PROTOCOL.md, `?room=` in docs/API.md).
 
 ### Changed
 

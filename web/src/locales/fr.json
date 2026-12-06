@@ -169,5 +169,12 @@
   "devices.failed.loadFailed": "{{name}} n’a pas pu charger la file.",
   "devices.failed.cannotPlay": "{{name}} ne peut pas lire de musique.",
   "devices.failed.noAnswer": "{{from}} n’a pas répondu.",
-  "devices.failed.startedElsewhere": "Entre-temps, la lecture a démarré sur {{from}}."
+  "devices.failed.startedElsewhere": "Entre-temps, la lecture a démarré sur {{from}}.",
+  "devices.room.unnamed": "Serveur de musique",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "Dans la télécommande",
+  "devices.room.showHere": "Afficher dans la télécommande",
+  "devices.room.tapShows": "Affiche ce serveur de musique dans la télécommande. La musique reste où elle est.",
+  "devices.room.playing": "En lecture : {{track}}",
+  "devices.room.paused": "En pause : {{track}}"
 }

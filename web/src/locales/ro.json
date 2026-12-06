@@ -169,5 +169,12 @@
   "devices.failed.loadFailed": "Coada nu a putut fi încărcată pe {{name}}.",
   "devices.failed.cannotPlay": "{{name}} nu poate reda muzică.",
   "devices.failed.noAnswer": "{{from}} nu a răspuns.",
-  "devices.failed.startedElsewhere": "Între timp, redarea a început pe {{from}}."
+  "devices.failed.startedElsewhere": "Între timp, redarea a început pe {{from}}.",
+  "devices.room.unnamed": "Server de muzică",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "În telecomandă",
+  "devices.room.showHere": "Arată în telecomandă",
+  "devices.room.tapShows": "Arată acest server de muzică în telecomandă. Muzica rămâne unde este.",
+  "devices.room.playing": "Redă: {{track}}",
+  "devices.room.paused": "În pauză: {{track}}"
 }

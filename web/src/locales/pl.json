@@ -170,5 +170,12 @@
   "devices.failed.loadFailed": "Nie udało się wczytać kolejki na {{name}}.",
   "devices.failed.cannotPlay": "{{name}} nie może odtwarzać muzyki.",
   "devices.failed.noAnswer": "{{from}} nie odpowiada.",
-  "devices.failed.startedElsewhere": "W międzyczasie rozpoczęło się odtwarzanie na {{from}}."
+  "devices.failed.startedElsewhere": "W międzyczasie rozpoczęło się odtwarzanie na {{from}}.",
+  "devices.room.unnamed": "Serwer muzyki",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "W pilocie",
+  "devices.room.showHere": "Pokaż w pilocie",
+  "devices.room.tapShows": "Pokazuje ten serwer muzyki w pilocie. Muzyka zostaje tam, gdzie jest.",
+  "devices.room.playing": "Odtwarza: {{track}}",
+  "devices.room.paused": "Wstrzymano: {{track}}"
 }

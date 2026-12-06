@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "{{name}} kon de wachtrij niet laden.",
   "devices.failed.cannotPlay": "{{name}} kan geen muziek afspelen.",
   "devices.failed.noAnswer": "{{from}} heeft niet geantwoord.",
-  "devices.failed.startedElsewhere": "Intussen speelt {{from}}."
+  "devices.failed.startedElsewhere": "Intussen speelt {{from}}.",
+  "devices.room.unnamed": "Muziekserver",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "In de afstandsbediening",
+  "devices.room.showHere": "Toon in afstandsbediening",
+  "devices.room.tapShows": "Toont deze muziekserver in de afstandsbediening. De muziek blijft waar hij is.",
+  "devices.room.playing": "Speelt: {{track}}",
+  "devices.room.paused": "Gepauzeerd: {{track}}"
 }

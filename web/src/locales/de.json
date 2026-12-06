@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "{{name}} konnte die Warteschlange nicht laden.",
   "devices.failed.cannotPlay": "{{name}} kann keine Musik abspielen.",
   "devices.failed.noAnswer": "{{from}} hat nicht geantwortet.",
-  "devices.failed.startedElsewhere": "Inzwischen spielt {{from}}."
+  "devices.failed.startedElsewhere": "Inzwischen spielt {{from}}.",
+  "devices.room.unnamed": "Musikserver",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "In der Fernbedienung",
+  "devices.room.showHere": "Fernbedienung hierher",
+  "devices.room.tapShows": "Zeigt diesen Musikserver in der Fernbedienung. Die Musik bleibt, wo sie ist.",
+  "devices.room.playing": "Spielt: {{track}}",
+  "devices.room.paused": "Pausiert: {{track}}"
 }
