@@ -152,5 +152,20 @@
   "empty.connect": "连接播放器",
   "queue.empty": "队列为空",
   "queue.emptyHint": "从音乐库中选择专辑、播放列表或歌曲开始播放。",
-  "library.index": "跳转到字母"
+  "library.index": "跳转到字母",
+  "devices.nowPlaying": "播放中",
+  "devices.leadsGroup": "带领群组",
+  "devices.playAlong": "一起播放",
+  "devices.playingAlong": "正在一起播放",
+  "devices.joinGroupOf": "在 {{name}} 上一起播放",
+  "devices.leaveGroupOf": "{{name}} 正在一起播放",
+  "devices.switchFailed": "无法切换到 {{name}}。",
+  "devices.unknown": "该设备",
+  "devices.failed.serverMismatch": "{{name}} 使用的音乐服务器或账户与 {{from}} 不同。",
+  "devices.failed.saveFailed": "{{from}} 无法保存其队列。",
+  "devices.failed.syncDisabled": "{{from}} 上的 Psysonic 已关闭队列同步。",
+  "devices.failed.loadFailed": "{{name}} 无法加载队列。",
+  "devices.failed.cannotPlay": "{{name}} 无法播放音乐。",
+  "devices.failed.noAnswer": "{{from}} 没有响应。",
+  "devices.failed.startedElsewhere": "在此期间 {{from}} 已开始播放。"
 }

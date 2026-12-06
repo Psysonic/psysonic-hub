@@ -155,5 +155,20 @@
   "empty.connect": "Подключить плеер",
   "queue.empty": "Очередь пуста",
   "queue.emptyHint": "Выберите альбом, плейлист или трек в медиатеке, чтобы начать.",
-  "library.index": "Перейти к букве"
+  "library.index": "Перейти к букве",
+  "devices.nowPlaying": "Играет",
+  "devices.leadsGroup": "Ведёт группу",
+  "devices.playAlong": "Вместе",
+  "devices.playingAlong": "В группе",
+  "devices.joinGroupOf": "Вместе: {{name}}",
+  "devices.leaveGroupOf": "В группе: {{name}}",
+  "devices.switchFailed": "Не удалось переключиться на {{name}}.",
+  "devices.unknown": "устройство",
+  "devices.failed.serverMismatch": "{{name}} использует другой музыкальный сервер или аккаунт, чем {{from}}.",
+  "devices.failed.saveFailed": "Не удалось сохранить очередь на {{from}}.",
+  "devices.failed.syncDisabled": "В Psysonic на {{from}} выключена синхронизация очереди.",
+  "devices.failed.loadFailed": "Не удалось загрузить очередь на {{name}}.",
+  "devices.failed.cannotPlay": "На {{name}} нельзя воспроизводить музыку.",
+  "devices.failed.noAnswer": "{{from}} не отвечает.",
+  "devices.failed.startedElsewhere": "Тем временем началось воспроизведение на {{from}}."
 }

@@ -152,5 +152,20 @@
   "empty.connect": "プレーヤーを接続",
   "queue.empty": "キューは空です",
   "queue.emptyHint": "ライブラリからアルバム、プレイリスト、曲を選んで始めましょう。",
-  "library.index": "文字へ移動"
+  "library.index": "文字へ移動",
+  "devices.nowPlaying": "再生中",
+  "devices.leadsGroup": "グループのリーダー",
+  "devices.playAlong": "一緒に再生",
+  "devices.playingAlong": "一緒に再生中",
+  "devices.joinGroupOf": "{{name}} で一緒に再生",
+  "devices.leaveGroupOf": "{{name}} で一緒に再生中",
+  "devices.switchFailed": "{{name}} に切り替えられませんでした。",
+  "devices.unknown": "デバイス",
+  "devices.failed.serverMismatch": "{{name}} は {{from}} と異なる音楽サーバーまたはアカウントを使用しています。",
+  "devices.failed.saveFailed": "{{from}} がキューを保存できませんでした。",
+  "devices.failed.syncDisabled": "{{from}} の Psysonic でキューの同期がオフになっています。",
+  "devices.failed.loadFailed": "{{name}} がキューを読み込めませんでした。",
+  "devices.failed.cannotPlay": "{{name}} は音楽を再生できません。",
+  "devices.failed.noAnswer": "{{from}} から応答がありませんでした。",
+  "devices.failed.startedElsewhere": "その間に {{from}} で再生が始まりました。"
 }

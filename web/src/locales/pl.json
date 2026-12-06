@@ -155,5 +155,20 @@
   "empty.connect": "Połącz odtwarzacz",
   "queue.empty": "Kolejka jest pusta",
   "queue.emptyHint": "Wybierz album, playlistę lub utwór z biblioteki, aby zacząć.",
-  "library.index": "Przejdź do litery"
+  "library.index": "Przejdź do litery",
+  "devices.nowPlaying": "Odtwarza",
+  "devices.leadsGroup": "Lider grupy",
+  "devices.playAlong": "Dołącz",
+  "devices.playingAlong": "W grupie",
+  "devices.joinGroupOf": "Dołącz: {{name}}",
+  "devices.leaveGroupOf": "W grupie: {{name}}",
+  "devices.switchFailed": "Nie udało się przełączyć na {{name}}.",
+  "devices.unknown": "urządzenie",
+  "devices.failed.serverMismatch": "{{name}} używa innego serwera muzyki lub konta niż {{from}}.",
+  "devices.failed.saveFailed": "Nie udało się zapisać kolejki na {{from}}.",
+  "devices.failed.syncDisabled": "Synchronizacja kolejki jest wyłączona w Psysonic na {{from}}.",
+  "devices.failed.loadFailed": "Nie udało się wczytać kolejki na {{name}}.",
+  "devices.failed.cannotPlay": "{{name}} nie może odtwarzać muzyki.",
+  "devices.failed.noAnswer": "{{from}} nie odpowiada.",
+  "devices.failed.startedElsewhere": "W międzyczasie rozpoczęło się odtwarzanie na {{from}}."
 }

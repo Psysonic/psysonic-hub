@@ -16,6 +16,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Fixed
 
+- Pressing Play on a device while Play On is still switching to another one no longer leaves two devices playing. The newest Play wins, the switch is cancelled, and the web page says which device plays now.
+- Play On's labels and messages are translated into all 16 languages. Before, every language except English and German showed them in English. The Play along button's name for screen readers and voice control now contains the words it shows.
 - The notes of a release candidate name its own image (`X.Y.Z-rc.N`) and say how to go back. Before, they named the image of the final version, which only exists once that version is released.
 
 ## [0.4.3] - 2026-12-06

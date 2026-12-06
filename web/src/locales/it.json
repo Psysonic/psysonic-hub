@@ -154,5 +154,20 @@
   "empty.connect": "Collega un lettore",
   "queue.empty": "Coda vuota",
   "queue.emptyHint": "Scegli un album, una playlist o un brano dalla libreria per iniziare.",
-  "library.index": "Vai alla lettera"
+  "library.index": "Vai alla lettera",
+  "devices.nowPlaying": "Riproduce",
+  "devices.leadsGroup": "Capogruppo",
+  "devices.playAlong": "Unisciti",
+  "devices.playingAlong": "Nel gruppo",
+  "devices.joinGroupOf": "Unisciti: {{name}}",
+  "devices.leaveGroupOf": "Nel gruppo: {{name}}",
+  "devices.switchFailed": "Impossibile passare a {{name}}.",
+  "devices.unknown": "il dispositivo",
+  "devices.failed.serverMismatch": "{{name}} usa un server musicale o un account diverso da {{from}}.",
+  "devices.failed.saveFailed": "Non è stato possibile salvare la coda su {{from}}.",
+  "devices.failed.syncDisabled": "La sincronizzazione della coda è disattivata in Psysonic su {{from}}.",
+  "devices.failed.loadFailed": "Non è stato possibile caricare la coda su {{name}}.",
+  "devices.failed.cannotPlay": "{{name}} non può riprodurre musica.",
+  "devices.failed.noAnswer": "{{from}} non ha risposto.",
+  "devices.failed.startedElsewhere": "Nel frattempo è partita la riproduzione su {{from}}."
 }

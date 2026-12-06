@@ -55,7 +55,7 @@ Queue and library commands (players that support them; others ignore them):
 
 `devices`, `state`, `queue` `{ from, queue }`, `browse` `{ rid, from, req }` (to players), `browse-result` (to the requester), `art-request` `{ rid, coverArt, size }` (to a player, for `GET /api/art`), `command` (`from` is a device id or `api`/`hub`), `yield` `{ to }`, `takeover` `{ from, state, ageMs, fresh, server }`, `queue-changed` (only sent to devices on the same music server + account), `settings` `{ category, value }`, `sync-config` `{ config }`, `transfer-failed` `{ to, reason }`, `pong`.
 
-`transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again.
+`transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`, `started_elsewhere`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again (not with `started_elsewhere`: then another device plays).
 
 ## Handoff
 
@@ -68,6 +68,8 @@ A failed save (`ok: false`) cancels the transfer instead of letting the target l
 No answer within `HUB_YIELD_TIMEOUT_MS` (default 10 s) is not a failure: the hub sends the playing device `command` `pause` (`from: "hub"`) and the target `takeover` with the last state the hub has, so the switch still happens. The target then loads the queue last saved on the music server, which can be older. A `yielded` that arrives later is ignored. Every player must therefore follow a `pause` command from the hub, and should answer `yield` so its current queue is saved. Fixed test case: `test/handoff.test.ts`, "a playing device that never answers the yield".
 
 If the playing device disconnects mid-handoff there is nothing left to wait for and the takeover proceeds.
+
+Play pressed on the device itself works like this: a device that reports `state` with `playing: true` becomes the active one, and the device that played before gets `command` `pause` (`from: "hub"`). If that happens on a third device while a handoff still waits for `yielded`, the newest Play wins: the handoff is cancelled, the target gets no `takeover`, the old device stays paused, and the requester gets `transfer-failed` with `started_elsewhere`. Fixed test cases: `test/handoff.test.ts`, "Play pressed on a device itself".
 
 ## Server keys
 

@@ -153,5 +153,20 @@
   "empty.connect": "Een speler verbinden",
   "queue.empty": "Niets in de wachtrij",
   "queue.emptyHint": "Kies een album, playlist of nummer uit de bibliotheek om te beginnen.",
-  "library.index": "Naar letter"
+  "library.index": "Naar letter",
+  "devices.nowPlaying": "Speelt",
+  "devices.leadsGroup": "Leidt groep",
+  "devices.playAlong": "Meespelen",
+  "devices.playingAlong": "Speelt mee",
+  "devices.joinGroupOf": "Laat {{name}} meespelen",
+  "devices.leaveGroupOf": "Speelt mee: {{name}}",
+  "devices.switchFailed": "Overschakelen naar {{name}} is niet gelukt.",
+  "devices.unknown": "het apparaat",
+  "devices.failed.serverMismatch": "{{name}} gebruikt een andere muziekserver of een ander account dan {{from}}.",
+  "devices.failed.saveFailed": "{{from}} kon de wachtrij niet opslaan.",
+  "devices.failed.syncDisabled": "Wachtrijsynchronisatie staat uit in Psysonic op {{from}}.",
+  "devices.failed.loadFailed": "{{name}} kon de wachtrij niet laden.",
+  "devices.failed.cannotPlay": "{{name}} kan geen muziek afspelen.",
+  "devices.failed.noAnswer": "{{from}} heeft niet geantwoord.",
+  "devices.failed.startedElsewhere": "Intussen speelt {{from}}."
 }

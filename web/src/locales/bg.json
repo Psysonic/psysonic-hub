@@ -153,5 +153,20 @@
   "empty.connect": "Свързване на плейър",
   "queue.empty": "Опашката е празна",
   "queue.emptyHint": "Изберете албум, плейлист или песен от библиотеката, за да започнете.",
-  "library.index": "Към буква"
+  "library.index": "Към буква",
+  "devices.nowPlaying": "Свири",
+  "devices.leadsGroup": "Води групата",
+  "devices.playAlong": "Включи се",
+  "devices.playingAlong": "В групата",
+  "devices.joinGroupOf": "Включи се: {{name}}",
+  "devices.leaveGroupOf": "В групата: {{name}}",
+  "devices.switchFailed": "Превключването към {{name}} не успя.",
+  "devices.unknown": "устройството",
+  "devices.failed.serverMismatch": "{{name}} използва различен музикален сървър или акаунт от {{from}}.",
+  "devices.failed.saveFailed": "{{from}} не успя да запази опашката си.",
+  "devices.failed.syncDisabled": "Синхронизирането на опашката е изключено в Psysonic на {{from}}.",
+  "devices.failed.loadFailed": "{{name}} не успя да зареди опашката.",
+  "devices.failed.cannotPlay": "{{name}} не може да възпроизвежда музика.",
+  "devices.failed.noAnswer": "{{from}} не отговори.",
+  "devices.failed.startedElsewhere": "Междувременно започна възпроизвеждане на {{from}}."
 }
