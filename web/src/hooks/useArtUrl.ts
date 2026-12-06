@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useState } from 'react';
 
 import { artUrl, cachedArtUrl } from '../api/artUrl.ts';
+import { useHubStore } from '../store/useHubStore.ts';
 import { useLibraryStore } from '../store/useLibraryStore.ts';
 
 /** Library artwork for an element, loaded once it scrolls near the screen. */
@@ -11,6 +12,7 @@ export function useArtUrl(
 ): string | undefined {
   // The library's player: artwork is cached per player (see artUrl).
   const player = useLibraryStore((s) => s.playerId);
+  const room = useHubStore((s) => s.devices.find((d) => d.id === player)?.room);
   const key = coverArt ? `${player}|${size}:${coverArt}` : '';
   // The last artwork this element loaded, with the cover it belongs to (a stale one is not shown).
   const [loaded, setLoaded] = useState<{ key: string; url: string }>();
@@ -19,7 +21,7 @@ export function useArtUrl(
     if (!coverArt || cachedArtUrl(player, coverArt, size)) return;
     let cancelled = false;
     const load = () =>
-      void artUrl(player, coverArt, size).then((url) => {
+      void artUrl(player, coverArt, size, room).then((url) => {
         if (!cancelled && url) setLoaded({ key: `${player}|${size}:${coverArt}`, url });
       });
     const el = ref.current;
@@ -44,7 +46,7 @@ export function useArtUrl(
       cancelled = true;
       observer.disconnect();
     };
-  }, [ref, player, coverArt, size]);
+  }, [ref, player, room, coverArt, size]);
 
   if (!coverArt) return undefined;
   return cachedArtUrl(player, coverArt, size) ?? (loaded?.key === key ? loaded.url : undefined);

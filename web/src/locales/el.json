@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "Δεν ήταν δυνατή η φόρτωση της ουράς στο {{name}}.",
   "devices.failed.cannotPlay": "Το {{name}} δεν μπορεί να παίξει μουσική.",
   "devices.failed.noAnswer": "Δεν υπάρχει απάντηση από το {{from}}.",
-  "devices.failed.startedElsewhere": "Στο μεταξύ ξεκίνησε η αναπαραγωγή στο {{from}}."
+  "devices.failed.startedElsewhere": "Στο μεταξύ ξεκίνησε η αναπαραγωγή στο {{from}}.",
+  "devices.room.unnamed": "Διακομιστής μουσικής",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "Στον τηλεχειρισμό",
+  "devices.room.showHere": "Εμφάνιση στον τηλεχειρισμό",
+  "devices.room.tapShows": "Εμφανίζει αυτόν τον διακομιστή μουσικής στον τηλεχειρισμό. Η μουσική δεν μετακινείται.",
+  "devices.room.playing": "Παίζει: {{track}}",
+  "devices.room.paused": "Σε παύση: {{track}}"
 }

@@ -170,5 +170,12 @@
   "devices.failed.loadFailed": "Не вдалося завантажити чергу на {{name}}.",
   "devices.failed.cannotPlay": "На {{name}} не можна відтворювати музику.",
   "devices.failed.noAnswer": "{{from}} не відповідає.",
-  "devices.failed.startedElsewhere": "Тим часом почалося відтворення на {{from}}."
+  "devices.failed.startedElsewhere": "Тим часом почалося відтворення на {{from}}.",
+  "devices.room.unnamed": "Музичний сервер",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "У пульті",
+  "devices.room.showHere": "Показати в пульті",
+  "devices.room.tapShows": "Показує цей музичний сервер у пульті. Музика залишається на місці.",
+  "devices.room.playing": "Грає: {{track}}",
+  "devices.room.paused": "На паузі: {{track}}"
 }

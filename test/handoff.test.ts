@@ -152,7 +152,7 @@ for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'a
   assert.ok(pausedByHub(ws[a]), `${a} plays, Play on ${b}: ${a} is told to pause`);
   assert.ok(dev(b).active && !dev(a).active, `${a} plays, Play on ${b}: ${b} is the active device`);
 }
-// the two use different music servers (nothing moves between them, but both must not play)
+// the two use different music servers: each server is a room of its own and plays on its own (test/rooms.test.ts)
 {
   const hub = createHub({ yieldTimeoutMs: YIELD_MS });
   const pc = socket();
@@ -161,8 +161,8 @@ for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'a
   hub.join('tv', { ws: tv, name: 'TV', kind: 'tv', server: ['bbbbbbbb'] });
   hub.reportState('pc', { trackId: 't1', positionSec: 10, playing: true });
   hub.reportState('tv', { trackId: 't9', positionSec: 0, playing: true });
-  assert.ok(pausedByHub(pc), 'another music server: the PC is still told to pause');
-  assert.equal(hub.activeDeviceId(), 'tv');
+  assert.equal(last(pc, 'command'), undefined, 'another music server: the PC plays on');
+  assert.ok(hub.deviceList().every((d) => d.active), 'both are the active device of their room');
 }
 // a group plays (PC leads, Android follows): Play on the TV ends the group and pauses the PC
 {

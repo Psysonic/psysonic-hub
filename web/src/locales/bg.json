@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "{{name}} не успя да зареди опашката.",
   "devices.failed.cannotPlay": "{{name}} не може да възпроизвежда музика.",
   "devices.failed.noAnswer": "{{from}} не отговори.",
-  "devices.failed.startedElsewhere": "Междувременно започна възпроизвеждане на {{from}}."
+  "devices.failed.startedElsewhere": "Междувременно започна възпроизвеждане на {{from}}.",
+  "devices.room.unnamed": "Музикален сървър",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "В дистанционното",
+  "devices.room.showHere": "Покажи в дистанционното",
+  "devices.room.tapShows": "Показва този музикален сървър в дистанционното. Музиката не се премества.",
+  "devices.room.playing": "Свири: {{track}}",
+  "devices.room.paused": "На пауза: {{track}}"
 }

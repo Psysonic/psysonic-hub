@@ -1,10 +1,9 @@
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import { BROWSE_TIMEOUT_MS, RECONNECT_MAX_MS, STORAGE } from '../constants.ts';
-import { useHubStore } from '../store/useHubStore.ts';
+import { selectActiveDevice, useHubStore } from '../store/useHubStore.ts';
 import type { BrowseRequest, BrowseResult, HubMessage, Notice } from '../types.ts';
 import { storage } from '../utils/storage.ts';
-import { playersUpdate } from './playersUpdate.ts';
-import { welcomeState } from './welcomeState.ts';
+import { applyDevices, applyState, applyWelcome, failedSwitch, setShown } from './roomMessages.ts';
 
 export interface BrowseAnswer {
   result?: BrowseResult;
@@ -80,10 +79,15 @@ export class HubConnection {
     return true;
   }
 
-  /** A command for the playing device (ignored when nothing plays). */
+  /** A command for the device playing in the shown room (ignored when nothing plays there). */
   command(action: string, args?: Record<string, unknown>): void {
-    const to = useHubStore.getState().devices.find((d) => d.active)?.id;
+    const to = selectActiveDevice(useHubStore.getState())?.id;
     if (to) this.send({ t: 'command', to, action, args });
+  }
+
+  /** Shows another room (music server) in the remote. Nothing moves between servers. */
+  showRoom(room: string): void {
+    setShown(() => ({ view: room }));
   }
 
   /** A command for a specific device. */
@@ -133,11 +137,11 @@ export class HubConnection {
     switch (m.t) {
       case 'welcome':
         this.retry = 0;
-        return set(welcomeState(m));
+        return applyWelcome(m);
       case 'devices':
-        return set(playersUpdate(m.devices, queues));
+        return applyDevices(m.devices, m.rooms);
       case 'state':
-        return set({ state: m.state, stateAt: Date.now() });
+        return applyState(m.state, m.room);
       case 'queue':
         return set({ queues: { ...queues, [m.from]: m.queue } });
       case 'sync-config':
@@ -145,10 +149,8 @@ export class HubConnection {
       case 'browse-result':
         return this.answerBrowse(m.rid, { result: m.result, error: m.error });
 
-      case 'transfer-failed': {
-        const from = useHubStore.getState().devices.find((d) => d.active)?.id;
-        return set({ transferError: { to: String(m.to), from, reason: String(m.reason), at: Date.now() } });
-      }
+      case 'transfer-failed':
+        return set({ transferError: failedSwitch(useHubStore.getState(), String(m.to), String(m.reason)) });
     }
   }
 

@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "{{name}} kunne ikke laste køen.",
   "devices.failed.cannotPlay": "{{name}} kan ikke spille musikk.",
   "devices.failed.noAnswer": "{{from}} svarte ikke.",
-  "devices.failed.startedElsewhere": "{{from}} har begynt å spille i mellomtiden."
+  "devices.failed.startedElsewhere": "{{from}} har begynt å spille i mellomtiden.",
+  "devices.room.unnamed": "Musikkserver",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "I fjernkontrollen",
+  "devices.room.showHere": "Vis i fjernkontrollen",
+  "devices.room.tapShows": "Viser denne musikkserveren i fjernkontrollen. Musikken blir der den er.",
+  "devices.room.playing": "Spiller: {{track}}",
+  "devices.room.paused": "Pause: {{track}}"
 }

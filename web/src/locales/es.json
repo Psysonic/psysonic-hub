@@ -170,5 +170,12 @@
   "devices.failed.loadFailed": "{{name}} no pudo cargar la cola.",
   "devices.failed.cannotPlay": "{{name}} no puede reproducir música.",
   "devices.failed.noAnswer": "{{from}} no respondió.",
-  "devices.failed.startedElsewhere": "Mientras tanto, {{from}} empezó a reproducir."
+  "devices.failed.startedElsewhere": "Mientras tanto, {{from}} empezó a reproducir.",
+  "devices.room.unnamed": "Servidor de música",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "En el control",
+  "devices.room.showHere": "Mostrar en el control",
+  "devices.room.tapShows": "Muestra este servidor de música en el control. La música no se mueve.",
+  "devices.room.playing": "Sonando: {{track}}",
+  "devices.room.paused": "En pausa: {{track}}"
 }

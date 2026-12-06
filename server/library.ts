@@ -13,7 +13,7 @@ export interface Art { mime: string; buf: Buffer; etag: string }
 export interface LibraryHub {
   notify: (id: string, msg: unknown) => void;
   isPlayer: (id: string) => boolean;
-  anyPlayer: () => string | null;
+  anyPlayer: (room?: string) => string | null;
   serverKeys: (id: string) => string[];
 }
 
@@ -171,9 +171,9 @@ export function createLibrary({ hub }: { hub: LibraryHub }) {
   };
 
   /** Artwork for a cover art id. Resolves to { mime, buf, etag } or null (no player, timeout, no art). */
-  function getArt(coverArt: unknown, size: unknown): Promise<Art | null> {
+  function getArt(coverArt: unknown, size: unknown, room?: string): Promise<Art | null> {
     if (!isId(coverArt)) return Promise.resolve(null);
-    const to = hub.anyPlayer();
+    const to = hub.anyPlayer(room); // a player of that room (default: the hub's default room)
     if (!to) return Promise.resolve(null);
     const px = artSize(size);
     const key = `${libraryOf(to)}|${px}:${coverArt}`;

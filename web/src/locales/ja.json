@@ -167,5 +167,12 @@
   "devices.failed.loadFailed": "{{name}} がキューを読み込めませんでした。",
   "devices.failed.cannotPlay": "{{name}} は音楽を再生できません。",
   "devices.failed.noAnswer": "{{from}} から応答がありませんでした。",
-  "devices.failed.startedElsewhere": "その間に {{from}} で再生が始まりました。"
+  "devices.failed.startedElsewhere": "その間に {{from}} で再生が始まりました。",
+  "devices.room.unnamed": "音楽サーバー",
+  "devices.room.numbered": "{{name}}（{{n}}）",
+  "devices.room.shown": "リモートに表示中",
+  "devices.room.showHere": "リモートに表示",
+  "devices.room.tapShows": "この音楽サーバーをリモートに表示します。音楽は移動しません。",
+  "devices.room.playing": "再生中：{{track}}",
+  "devices.room.paused": "一時停止中：{{track}}"
 }

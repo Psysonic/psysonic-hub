@@ -168,5 +168,12 @@
   "devices.failed.loadFailed": "{{name}} could not load the queue.",
   "devices.failed.cannotPlay": "{{name}} cannot play music.",
   "devices.failed.noAnswer": "{{from}} did not answer.",
-  "devices.failed.startedElsewhere": "{{from}} started playing in the meantime."
+  "devices.failed.startedElsewhere": "{{from}} started playing in the meantime.",
+  "devices.room.unnamed": "Music server",
+  "devices.room.numbered": "{{name}} ({{n}})",
+  "devices.room.shown": "In the remote",
+  "devices.room.showHere": "Show in remote",
+  "devices.room.tapShows": "Shows this music server in the remote. No music moves.",
+  "devices.room.playing": "Playing: {{track}}",
+  "devices.room.paused": "Paused: {{track}}"
 }

@@ -17,6 +17,19 @@ export interface Device {
   /** Volume is set on the device itself (phones, TVs): the hub drops volume commands to it. */
   fixedVolume?: boolean;
   server: string[];
+  /** The device's room (one per music server + account); players only. */
+  room?: string;
+}
+
+/** A room as the hub lists it (docs/PROTOCOL.md, "Rooms"). */
+export interface RoomInfo {
+  id: string;
+  /** The name the user gave the music server in the app; missing when nobody did. */
+  name?: string;
+  /** Set when several rooms carry the same name: shown after it. */
+  n?: number;
+  /** The room's active device. */
+  active: string | null;
 }
 
 /** What a player reports about its playback (the hub keeps only these fields). */
@@ -118,8 +131,14 @@ export interface WelcomeMessage {
   t: 'welcome';
   v: number;
   you: string;
+  /** The device's own room; for a web remote the default room. */
+  room: string | null;
+  rooms: RoomInfo[];
   devices: Device[];
+  /** The latest state of `room`. */
   state: RelayedState | null;
+  /** Web remotes only: the latest state of every room, by room id. */
+  states?: Record<string, RelayedState>;
   settings: SharedSettings;
   syncConfig: SyncConfig;
   syncCatalog: SyncCategory[];
@@ -129,8 +148,8 @@ export interface WelcomeMessage {
 
 export type HubMessage =
   | WelcomeMessage
-  | { t: 'devices'; devices: Device[] }
-  | { t: 'state'; state: RelayedState }
+  | { t: 'devices'; devices: Device[]; rooms: RoomInfo[] }
+  | { t: 'state'; state: RelayedState; room: string }
   | { t: 'queue'; from: string; queue: QueueWindow }
   | { t: 'sync-config'; config: SyncConfig }
   | { t: 'settings'; category: string; value: Record<string, unknown> }

@@ -49,14 +49,14 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
    */
   const coverMiss = new Map<string, number>(); // cover art id -> time of the last miss
   async function coverFromLibrary(track: string) {
-    const now = hub.nowPlaying();
+    const now = hub.nowPlaying(track);
     if (!now?.coverArt || (track && track !== now.trackId)) return null;
-    const { coverArt } = now;
+    const { coverArt, room } = now;
     if (Date.now() - (coverMiss.get(coverArt) ?? -Infinity) < COVER_FALLBACK_MISS_MS) return null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = Symbol('late'); // still on its way: it lands in the art cache, the next try gets it
     const art = await Promise.race([
-      library.getArt(coverArt, COVER_FALLBACK_SIZE),
+      library.getArt(coverArt, COVER_FALLBACK_SIZE, room),
       new Promise<typeof late>((resolve) => { timer = setTimeout(() => resolve(late), COVER_FALLBACK_WAIT_MS); }),
     ]);
     clearTimeout(timer);
@@ -138,7 +138,12 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
 
     // ----- read access -----
     if (req.method === 'GET') {
-      if (route === 'state') { json(req, res, 200, hub.snapshot(cfg.publicUrl)); return true; }
+      if (route === 'state') {
+        const room = url.searchParams.get('room');
+        if (room && !hub.roomExists(room)) { fail(req, res, 404, 'unknown_room'); return true; }
+        json(req, res, 200, hub.snapshot(cfg.publicUrl, room || undefined));
+        return true;
+      }
       if (route === 'devices') { json(req, res, 200, { devices: hub.snapshot().devices }); return true; }
       if (route === 'events') { openStream(req, res); return true; }
       if (route === 'cover') {
@@ -159,7 +164,7 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
       }
       if (route === 'art') {
         // Library artwork, fetched through a connected player and cached (see server/library.ts).
-        const art = await library.getArt(url.searchParams.get('id') || '', url.searchParams.get('size'));
+        const art = await library.getArt(url.searchParams.get('id') || '', url.searchParams.get('size'), url.searchParams.get('room') || undefined);
         if (!art) { fail(req, res, 404, 'no_art'); return true; }
         if (req.headers['if-none-match'] === `"${art.etag}"`) {
           res.writeHead(304, { ...baseHeaders(req), ...cors(req), etag: `"${art.etag}"` });
