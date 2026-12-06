@@ -110,6 +110,32 @@ class ReleaseNotesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release_notes.notes(MAIN, "1.3.0")
 
+    RC_DOWNLOADS = "## Try it\n\n`hub:{full_version}`, back to `{minor}`\n"
+
+    def test_candidate_gets_its_own_downloads(self):
+        text = release_notes.notes(MAIN, "1.2.0", "## Download\n\n`app-{version}.zip`\n",
+                                   tag="v1.2.0-rc.3", rc_downloads=self.RC_DOWNLOADS)
+        self.assertEqual(text, "## Added\n\n- new\n\n## Try it\n\n`hub:1.2.0-rc.3`, back to `1.2`")
+
+    def test_release_keeps_the_normal_downloads(self):
+        text = release_notes.notes(MAIN, "1.2.0", "## Download\n\n`app-{version}.zip`\n",
+                                   tag="v1.2.0", rc_downloads=self.RC_DOWNLOADS)
+        self.assertEqual(text, "## Added\n\n- new\n\n## Download\n\n`app-1.2.0.zip`")
+
+    def test_candidate_without_its_own_downloads_uses_the_normal_ones(self):
+        text = release_notes.notes(MAIN, "1.2.0", "`app-{version}.zip`", tag="v1.2.0-rc.1")
+        self.assertEqual(text, "## Added\n\n- new\n\n`app-1.2.0.zip`")
+
+    def test_tag_of_another_version_is_an_error(self):
+        with self.assertRaises(ValueError):
+            release_notes.notes(MAIN, "1.2.0", tag="v1.2.1-rc.1")
+
+    def test_shipped_candidate_text_names_the_candidate_image(self):
+        shipped = (HERE / "downloads-rc.md").read_text(encoding="utf-8")
+        text = release_notes.notes(MAIN, "1.2.0", "", tag="v1.2.0-rc.1", rc_downloads=shipped)
+        self.assertIn("psysonic-hub:1.2.0-rc.1`", text)
+        self.assertNotIn("{", text)
+
 
 class CheckChangelogTests(unittest.TestCase):
     def test_new_entry_under_unreleased_counts(self):
