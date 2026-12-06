@@ -1,12 +1,15 @@
-// Web login (username + password from the environment), sessions, API tokens,
+// Web login (username + password, see webPassword.ts), sessions, API tokens,
 // failed-attempt throttling, and the cross-site checks.
 import crypto from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { TLSSocket } from 'node:tls';
 
 import type { Config } from './config.ts';
+import { sameSecret as same } from './secretEqual.ts';
+import type { WebPassword } from './webPassword.ts';
 
 export type ApiLevel = 'full' | 'read' | null;
+export type Checked = { ok: true } | { ok: false; retryAfter: number };
 interface Session { exp: number; born: number }
 interface Fail { n: number; until: number; last: number }
 
@@ -19,14 +22,13 @@ const MAX_CHECKS_TOTAL = 6; // ...and for the whole hub, so a flood cannot burn 
 export const COOKIE = 'hub_session';
 export const COOKIE_SECURE = '__Host-hub_session'; // the __Host- prefix makes browsers insist on Secure + Path=/ + no Domain
 
-const sha = (s: unknown) => crypto.createHash('sha256').update(String(s)).digest();
-const same = (a: unknown, b: unknown) => crypto.timingSafeEqual(sha(a), sha(b)); // constant time, length-independent
-
-/** `token` is the current device token (it can change while the hub runs). */
-export function createAuth(cfg: Config, token: () => string) {
-  const mode = cfg.password ? 'password' : 'token';
-  const salt = crypto.randomBytes(16);
-  const pwKey = cfg.password ? crypto.scryptSync(cfg.password, salt, 32) : null;
+/**
+ * `token` is the current device token (it can change while the hub runs). `password` is the web login;
+ * without one the page signs in with the device token ('token' mode), which can change while the hub
+ * runs when the first password is set in the page.
+ */
+export function createAuth(cfg: Config, token: () => string, password: WebPassword) {
+  const mode = (): 'password' | 'token' => (password.source() === 'none' ? 'token' : 'password');
   const sessions = new Map<string, Session>();
   const fails = new Map<string, Fail>(); // by client address
   let checksRunning = 0;
@@ -90,9 +92,27 @@ export function createAuth(cfg: Config, token: () => string) {
   }
   const forgive = (req: IncomingMessage) => fails.delete(clientIp(req));
 
-  async function login(
-    user: unknown, password: unknown, req: IncomingMessage,
-  ): Promise<{ ok: true; id: string } | { ok: false; retryAfter: number }> {
+  /** A new login session; the oldest one goes when there are too many. */
+  function startSession(): string {
+    const id = crypto.randomBytes(32).toString('base64url');
+    if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value!);
+    const now = Date.now();
+    sessions.set(id, { exp: now + SESSION_IDLE_MS, born: now });
+    return id;
+  }
+
+  /** Ends every login session except `keep`, and returns the ended ones (their sockets must close too). */
+  function endOtherSessions(keep: string | null): string[] {
+    const ended = [...sessions.keys()].filter((id) => id !== keep);
+    for (const id of ended) sessions.delete(id);
+    return ended;
+  }
+
+  /**
+   * Checks a password (the slow scrypt part) under the lockout: a locked address is refused, every check
+   * counts as an attempt until it succeeds, and only a few checks may run at once.
+   */
+  async function checkPassword(user: unknown, pw: unknown, req: IncomingMessage): Promise<Checked> {
     const wait = blockedFor(req);
     if (wait) return { ok: false, retryAfter: wait };
     // Only a couple of password checks may run at once (each one is deliberately slow).
@@ -108,9 +128,7 @@ export function createAuth(cfg: Config, token: () => string) {
     checksRunning++;
     checksByIp.set(ip, (checksByIp.get(ip) ?? 0) + 1);
     try {
-      // Always evaluate both parts so timing does not reveal which one was wrong.
-      const key = await new Promise<Buffer>((resolve, reject) =>
-        crypto.scrypt(String(password ?? ''), salt, 32, (e, k) => (e ? reject(e) : resolve(k))));
+      const ok = await password.verify(user, pw); // checks name and password, always both
       // If a DIFFERENT request locked this address while the check ran, refuse this one too, even with the right
       // password (a locked address signs nobody in, and a late success must not wipe the lock). The lock that
       // this very attempt started does not count: the 5th try is still a real try.
@@ -118,19 +136,21 @@ export function createAuth(cfg: Config, token: () => string) {
       if (lock && lock.until > Date.now() && lock.until !== ownLock) {
         return { ok: false, retryAfter: Math.ceil((lock.until - Date.now()) / 1000) };
       }
-      const ok = Number(same(user ?? '', cfg.user)) & Number(crypto.timingSafeEqual(key, pwKey!));
       if (!ok) return { ok: false, retryAfter: lockStartedByThis || blockedFor(req) };
       forgive(req);
-      const id = crypto.randomBytes(32).toString('base64url');
-      if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value!);
-      const now = Date.now();
-      sessions.set(id, { exp: now + SESSION_IDLE_MS, born: now });
-      return { ok: true, id };
+      return { ok: true };
     } finally {
       checksRunning--;
       const n = (checksByIp.get(ip) ?? 1) - 1;
       if (n <= 0) checksByIp.delete(ip); else checksByIp.set(ip, n);
     }
+  }
+
+  async function login(
+    user: unknown, pw: unknown, req: IncomingMessage,
+  ): Promise<{ ok: true; id: string } | { ok: false; retryAfter: number }> {
+    const out = await checkPassword(user, pw, req);
+    return out.ok ? { ok: true, id: startSession() } : out;
   }
 
   const setCookie = (id: string, req: IncomingMessage) =>
@@ -195,7 +215,7 @@ export function createAuth(cfg: Config, token: () => string) {
 
   return {
     mode, clientIp, isSecure, sessionFromReq, login, setCookie, clearCookie, originOk, sameSitePost, apiLevel,
-    blockedFor, penalize, forgive,
+    blockedFor, penalize, forgive, checkPassword, startSession, endOtherSessions,
     /** Ends the session of this request and returns its id (so its open sockets can be closed). */
     logout(req: IncomingMessage): string | null {
       const id = parseCookies(req.headers.cookie)[cookieName(req)];

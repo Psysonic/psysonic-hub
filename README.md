@@ -53,7 +53,7 @@ You need a computer that is always on (a NAS, a home server, a Raspberry Pi) wit
 mkdir psysonic-hub && cd psysonic-hub
 curl -O https://raw.githubusercontent.com/Psysonic/psysonic-hub/main/compose.yaml
 curl -o .env https://raw.githubusercontent.com/Psysonic/psysonic-hub/main/.env.example
-# open .env and set HUB_USER and HUB_PASSWORD
+# open .env and set HUB_USER and HUB_PASSWORD (or set the password later in the web page)
 docker compose up -d
 ```
 
@@ -62,6 +62,12 @@ docker compose up -d
 3. In Psysonic, open **Settings → Integrations → Realtime hub** and enter both.
 
 **Update:** `docker compose pull && docker compose up -d`
+
+## Web password
+
+- **Change it** under **Settings → Web sign-in**. You stay signed in; other browsers are signed out. The Psysonic apps keep working.
+- **No password in `.env`?** Sign in with the device token from the hub's log, then set a user name and password under **Settings**.
+- **Forgot it?** Put `HUB_USER` and a new `HUB_PASSWORD` in `.env` and run `docker compose up -d`. The new password replaces the one set in the page.
 
 ## More
 

@@ -4,6 +4,16 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- Change the web password in the web page under Settings, without editing `.env` or restarting. The page suggests a strong password on request, shows how strong yours is and warns when the current one is easy to guess. You stay signed in, other browsers are signed out, and the Psysonic apps are not affected.
+- No password in `.env` needed: sign in once with the device token and set a user name and password under Settings.
+- Forgot the password? The sign-in page explains the way back in: a new `HUB_PASSWORD` in `.env` replaces the one set in the page.
+
+### Changed
+
+- The "looks guessable" warning for the web password no longer flags long passphrases, and it says how to change the password in the web page.
+
 ### Fixed
 
 - The notes of a release candidate name its own image (`X.Y.Z-rc.N`) and say how to go back. Before, they named the image of the final version, which only exists once that version is released.

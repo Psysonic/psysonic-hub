@@ -99,8 +99,9 @@ export function loadConfig(env: Env = process.env): { cfg: Config; errors: strin
   }
 
   // Not fatal, but worth saying out loud: guessable secrets are the most likely way in.
+  // (The web password is checked where it is loaded, since one set in the web page can replace HUB_PASSWORD.)
   const warnings: string[] = [];
-  for (const [name, value] of ([['HUB_TOKEN', cfg.token], ['HUB_PASSWORD', cfg.password], ['API_TOKEN', cfg.apiToken], ['API_TOKEN_READONLY', cfg.apiTokenReadonly]] as [string, string][])) {
+  for (const [name, value] of ([['HUB_TOKEN', cfg.token], ['API_TOKEN', cfg.apiToken], ['API_TOKEN_READONLY', cfg.apiTokenReadonly]] as [string, string][])) {
     if (looksWeak(value)) warnings.push(`${name} looks guessable. Generate one with: openssl rand -hex 24`);
   }
   if (cfg.trustProxy) {

@@ -81,6 +81,12 @@ export function LoginCard() {
             {t('login.signIn')}
           </button>
         )}
+        {mode === 'password' && (
+          <details className="forgot">
+            <summary>{t('login.forgot')}</summary>
+            <p className="sub">{t('login.forgotHelp')}</p>
+          </details>
+        )}
       </form>
     </section>
   );
