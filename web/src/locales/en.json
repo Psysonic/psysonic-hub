@@ -115,5 +115,19 @@
   "empty.connect": "Connect a player",
   "queue.empty": "Nothing queued",
   "queue.emptyHint": "Pick an album, playlist or song from the library to start.",
-  "library.index": "Jump to letter"
+  "library.index": "Jump to letter",
+  "devices.nowPlaying": "Playing",
+  "devices.leadsGroup": "Leads group",
+  "devices.playAlong": "Play along",
+  "devices.playingAlong": "Playing along",
+  "devices.joinGroupOf": "Play along on {{name}}",
+  "devices.leaveGroupOf": "Stop playing along on {{name}}",
+  "devices.switchFailed": "Couldn't switch to {{name}}.",
+  "devices.unknown": "the device",
+  "devices.failed.serverMismatch": "{{name}} uses a different music server or account than {{from}}.",
+  "devices.failed.saveFailed": "{{from}} could not save its queue.",
+  "devices.failed.syncDisabled": "Queue sync is turned off in Psysonic on {{from}}.",
+  "devices.failed.loadFailed": "{{name}} could not load the queue.",
+  "devices.failed.cannotPlay": "{{name}} cannot play music.",
+  "devices.failed.noAnswer": "{{from}} did not answer."
 }

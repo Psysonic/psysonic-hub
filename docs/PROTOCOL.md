@@ -39,7 +39,7 @@ The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConf
 | Message | Meaning |
 |---|---|
 | `command` `{ to, action, args }` | Control another device. Actions: `play`, `pause`, `toggle`, `next`, `prev`, `seek` (`{positionSec}`), `volume` (`{volume}`; dropped for devices with `fixedVolume`), `shuffle` (`{value}`), `repeat` (`{value}`), and `shuffleQueue` / `shuffleUpcomingQueue` (reorder the queue on that device; sent by the apps, not offered by the REST API). There is no undo message: while another device plays, undo/redo restore the queue locally and the change reaches the playing device through the shared queue. While a slider is dragged, send at most about 10 volume commands per second (the hub cuts off connections that exceed its message budget). |
-| `transfer` `{ to, fresh? }` | Move playback to a device. Refused with `transfer-failed` / `server_mismatch` when the two devices use different music servers or accounts. Otherwise the current player is asked to `yield` first, and the target only starts after it confirms `ok: true`. `fresh: true` starts the loaded queue from the beginning (here the requester's own queue is the one being moved). |
+| `transfer` `{ to, fresh? }` | Move playback to a device. Refused with `transfer-failed` / `server_mismatch` when the two devices use different music servers or accounts. Otherwise the current player is asked to `yield` first, and the target only starts after it confirms `ok: true`, or after `HUB_YIELD_TIMEOUT_MS` without an answer (see Handoff). `fresh: true` starts the loaded queue from the beginning (here the requester's own queue is the one being moved). |
 | `sync-config` `{ category, enabled }` | Switch a settings category on or off for all devices. |
 | `browse` `{ to, rid, req }` | Look something up in the library of player `to` (when `to` is not a player: the active one, else any). `rid`: 1 to 40 letters, digits, `_`, `-`. `req.kind` is `albums` (`sort`: `newest`, `recent`, `frequent`, `random`, `alphabeticalByName`, `alphabeticalByArtist`, `starred`; `offset`), `artists` (`offset`), `playlists`, `search` (`query`), `album`, `artist` or `playlist` (`id`). The answer arrives as `browse-result`; the hub answers `{ rid, error }` itself for `bad_request`, `no_player`, `busy` (20 open requests per device), `timeout` (15 s) and `player_left`. |
 
@@ -55,15 +55,19 @@ Queue and library commands (players that support them; others ignore them):
 
 `devices`, `state`, `queue` `{ from, queue }`, `browse` `{ rid, from, req }` (to players), `browse-result` (to the requester), `art-request` `{ rid, coverArt, size }` (to a player, for `GET /api/art`), `command` (`from` is a device id or `api`/`hub`), `yield` `{ to }`, `takeover` `{ from, state, ageMs, fresh, server }`, `queue-changed` (only sent to devices on the same music server + account), `settings` `{ category, value }`, `sync-config` `{ config }`, `transfer-failed` `{ to, reason }`, `pong`.
 
-`transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `timeout` (the playing device did not confirm within `HUB_YIELD_TIMEOUT_MS`), `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again.
+`transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again.
 
 ## Handoff
 
 1. Check compatibility (same music server + account).
 2. Ask the playing device to `yield`: it pauses and saves its queue and position to the music server.
-3. Only when it answers `ok: true`, send `takeover` to the target, which loads that queue and resumes.
+3. When it answers `ok: true`, send `takeover` to the target, which loads that queue and resumes.
 
-A failed save or a missing answer cancels the transfer instead of letting the target load an outdated queue. If the playing device disconnects mid-handoff there is nothing left to wait for and the takeover proceeds.
+A failed save (`ok: false`) cancels the transfer instead of letting the target load an outdated queue: the playing device is told to `play` again and the requester gets `transfer-failed`.
+
+No answer within `HUB_YIELD_TIMEOUT_MS` (default 10 s) is not a failure: the hub sends the playing device `command` `pause` (`from: "hub"`) and the target `takeover` with the last state the hub has, so the switch still happens. The target then loads the queue last saved on the music server, which can be older. A `yielded` that arrives later is ignored. Every player must therefore follow a `pause` command from the hub, and should answer `yield` so its current queue is saved. Fixed test case: `test/handoff.test.ts`, "a playing device that never answers the yield".
+
+If the playing device disconnects mid-handoff there is nothing left to wait for and the takeover proceeds.
 
 ## Server keys
 

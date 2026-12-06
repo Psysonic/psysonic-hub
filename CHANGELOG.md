@@ -4,6 +4,19 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-06
+
+### Changed
+
+- Play On is clearer about groups. The playing device says "Playing", or "Leads group" while others play along. Devices that can join have a "Play along" button instead of a check box. A tap on a device always moves playback there and ends a group.
+- New versions can come out as a release candidate first. Its image is only tagged `X.Y.Z-rc.N`, so `latest` and `X.Y` stay on the last release until the version is final.
+
+### Fixed
+
+- Play On says when a switch did not happen, and why. Before, nothing showed and the old device simply kept playing.
+- Switching away from a device that does not answer the hub's handoff request works. After a few seconds the hub pauses that device and starts the new one where playback was. Before, the switch was cancelled and the old device kept playing.
+- Ticking a device's box in Play On while a Cast receiver or TV plays no longer makes that device play along with it. Only a Psysonic app on a desktop or phone can lead a group.
+
 ## [0.4.2] - 2026-12-03
 
 ### Fixed
