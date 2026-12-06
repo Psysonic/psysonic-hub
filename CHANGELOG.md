@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Fixed
+
+- The notes of a release candidate name its own image (`X.Y.Z-rc.N`) and say how to go back. Before, they named the image of the final version, which only exists once that version is released.
+
 ## [0.4.3] - 2026-12-06
 
 ### Changed

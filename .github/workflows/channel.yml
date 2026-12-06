@@ -166,7 +166,7 @@ jobs:
           persist-credentials: false
       - name: Create or update the draft
         run: |
-          python3 .github/release/release_notes.py "$VERSION" > notes.md
+          python3 .github/release/release_notes.py "$VERSION" "$TAG" > notes.md
           pre=()
           if [ "$PRERELEASE" = true ]; then
             pre=(--prerelease)
