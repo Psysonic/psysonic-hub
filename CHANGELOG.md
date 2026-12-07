@@ -15,6 +15,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - The "looks guessable" warning for the web password no longer flags long passphrases, and it says how to change the password in the web page.
+- The next release is 0.5.0, not 0.4.4: several music servers on one hub and the web password in the page are new features.
 
 ### Fixed
 
