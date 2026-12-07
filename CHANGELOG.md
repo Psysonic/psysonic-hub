@@ -23,6 +23,9 @@ Every version has its own section. The section of a version becomes the text of 
 - Play On's labels and messages are translated into all 16 languages. Before, every language except English and German showed them in English. The Play along button's name for screen readers and voice control now contains the words it shows.
 - The notes of a release candidate name its own image (`X.Y.Z-rc.N`) and say how to go back. Before, they named the image of the final version, which only exists once that version is released.
 - The suggested web password is always one the page rates strong. Before, about 1 in 40,000 suggestions contained a run like "AAA" and was rated one step lower.
+- Play pressed on a device while the device you moved playback to is still loading also wins now. Before, the loading device started anyway a moment later and paused the one you pressed Play on.
+- A device that switches to a music server without a name is grouped under "Music server" in Play On. Before, its group kept the name of the server it came from.
+- An app on one music server no longer shows the queue or the playing device of another music server on the same hub. Apps learn the active device and the queues of their own server only; the web page still shows every server.
 
 ## [0.4.3] - 2026-12-06
 

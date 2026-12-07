@@ -202,6 +202,53 @@ for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'a
   const listed = ws.web.inbox.slice(0, failedAt).reverse().find((m) => m.t === 'devices');
   assert.equal(listed?.devices.find((d: any) => d.active)?.id, 'android');
 }
+// Play on a third device after the target was handed the queue, while it still loads: the newest Play wins too
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.yielded('pc', true);
+  assert.ok(last(ws.tv, 'takeover'), 'the TV is handed the queue and starts loading');
+  ws.android.inbox.length = 0;
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true }); // Play pressed on Android
+  assert.ok(pausedByHub(ws.tv), 'the TV is told to pause');
+  assert.equal(last(ws.web, 'transfer-failed')?.reason, 'started_elsewhere', 'the web page learns why');
+  ws.tv.inbox.length = 0;
+  hub.reportState('tv', { trackId: 't1', positionSec: 10, playing: true }); // the TV has loaded and starts anyway
+  assert.ok(dev('android').active && !dev('tv').active, 'Android stays the active device');
+  assert.equal(last(ws.android, 'command'), undefined, 'nobody pauses Android');
+  assert.ok(pausedByHub(ws.tv), 'the TV is told again to pause');
+  assert.equal(last(ws.web, 'state')?.state.trackId, 't9', "the web page keeps showing Android's track");
+  // a Play the user presses on the TV later is a new one and wins as always
+  hub.reportState('tv', { trackId: 't1', positionSec: 12, playing: true });
+  assert.ok(dev('tv').active, 'a later Play on the TV makes it active');
+  assert.ok(pausedByHub(ws.android), 'and pauses Android');
+}
+// the target that obeyed the pause does not stay blocked: once the switch window is over, its Play counts
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.yielded('pc', true);
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true });
+  await wait(YIELD_MS + 30);
+  hub.reportState('tv', { trackId: 't1', positionSec: 10, playing: true });
+  assert.ok(dev('tv').active, 'the TV plays');
+  assert.ok(pausedByHub(ws.android), 'Android is told to pause');
+}
+// a normal switch: the target's first Play after the takeover makes it active, a third device's later Play wins
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.yielded('pc', true);
+  hub.reportState('tv', { trackId: 't1', positionSec: 10, playing: true });
+  assert.ok(dev('tv').active, 'the TV took over');
+  assert.equal(last(ws.web, 'transfer-failed'), undefined);
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true });
+  assert.ok(dev('android').active && pausedByHub(ws.tv), 'Android wins, the TV is paused');
+  assert.equal(last(ws.web, 'transfer-failed'), undefined, 'no switch was cancelled');
+}
 // while it is asked to yield, the old device still reports that it plays: the switch goes ahead
 {
   const { hub, ws, play, tap, dev } = setup();
