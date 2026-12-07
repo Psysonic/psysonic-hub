@@ -18,6 +18,7 @@ import { createPasswordSettings } from './passwordSettings.ts';
 import { createQuickConnect } from './quickConnect.ts';
 import { loadStaticFiles } from './static.ts';
 import { createDeviceToken } from './tokens.ts';
+import { createUpdateCheck } from './updateCheck.ts';
 import { loadWebPassword } from './webPassword.ts';
 
 const { cfg, errors, warnings } = loadConfig();
@@ -63,6 +64,16 @@ const passwordSettings = createPasswordSettings({
 
 // The running version (the release workflow sets it in package.json), shown in the web page's footer.
 const VERSION: string = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
+// The update notice: a look at GitHub at most once a day, a notice in the web page (HUB_UPDATE_CHECK=off: never).
+createUpdateCheck({
+  current: VERSION,
+  enabled: cfg.updateCheck,
+  onFound: (info) => {
+    console.log(`[hub] Version ${info.version} is available (running ${info.current}): ${info.url}`);
+    hub.setUpdate(info);
+  },
+}).start();
 
 const HELLO_TIMEOUT_MS = 5000;
 const PING_MS = 30000;

@@ -177,5 +177,11 @@
   "devices.room.showHere": "Mostrar en el control",
   "devices.room.tapShows": "Muestra este servidor de música en el control. La música no se mueve.",
   "devices.room.playing": "Sonando: {{track}}",
-  "devices.room.paused": "En pausa: {{track}}"
+  "devices.room.paused": "En pausa: {{track}}",
+  "update.button": "Actualización {{version}}",
+  "update.title": "Ya está disponible la versión {{version}}",
+  "update.current": "Estás usando la {{current}}.",
+  "update.whatsNew": "¿Qué hay de nuevo?",
+  "update.howTo": "Cómo actualizar",
+  "update.folderHint": "Ejecútalo en la carpeta de tu docker-compose.yml."
 }

@@ -175,5 +175,11 @@
   "devices.room.showHere": "Fernbedienung hierher",
   "devices.room.tapShows": "Zeigt diesen Musikserver in der Fernbedienung. Die Musik bleibt, wo sie ist.",
   "devices.room.playing": "Spielt: {{track}}",
-  "devices.room.paused": "Pausiert: {{track}}"
+  "devices.room.paused": "Pausiert: {{track}}",
+  "update.button": "Update {{version}}",
+  "update.title": "Version {{version}} ist da",
+  "update.current": "Du nutzt {{current}}.",
+  "update.whatsNew": "Was ist neu?",
+  "update.howTo": "So aktualisierst du",
+  "update.folderHint": "Im Ordner mit deiner docker-compose.yml ausführen."
 }

@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type { WebSocket } from 'ws';
 
-import type { Device, DeviceKind, PlayerState, QueueTrack, QueueWindow, RelayedState, RoomInfo, SyncCategory } from '../shared/protocol.ts';
+import type { Device, DeviceKind, PlayerState, QueueTrack, QueueWindow, RelayedState, RoomInfo, SyncCategory, UpdateInfo } from '../shared/protocol.ts';
 import { PROTOCOL } from '../shared/protocol.ts';
 import type { Room } from './rooms.ts';
 import { cleanServerName, groupRooms, numberSameNames } from './rooms.ts';
@@ -306,7 +306,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     send(ws, {
       t: 'welcome', v: PROTOCOL, you: id, room, rooms: roomList(), devices: deviceList(),
       state: roomState(room ?? undefined).lastState,
-      ...(web ? { states: allStates() } : {}),
+      ...(web ? { states: allStates(), ...(update ? { update } : {}) } : {}),
       settings: sharedSettings, syncConfig, syncCatalog: CATALOG, serverCheck, queues: queueMap(),
     });
     announceDevices();
@@ -809,8 +809,15 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     return { status: 200, ok: true, target: { id: toId, name: devices.get(toId)?.name } };
   }
 
+  // ---- update notice (docs/PROTOCOL.md, "Update notice"): found by updateCheck.ts, shown by web remotes ----
+  let update: UpdateInfo | null = null;
+  function setUpdate(info: UpdateInfo) {
+    update = info;
+    for (const d of devices.values()) if (d.kind === 'web') send(d.ws, { t: 'update', ...info });
+  }
+
   return {
-    events, CATALOG, deviceList, broadcast, send,
+    events, CATALOG, deviceList, broadcast, send, setUpdate,
     castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover, nowPlaying,
     snapshot, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,

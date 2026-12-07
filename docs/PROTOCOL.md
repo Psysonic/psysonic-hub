@@ -16,7 +16,7 @@ The first message must be `hello` within 5 seconds:
 - `server` (optional): up to 4 server keys that identify the music server + account this device uses, one for the main and one for the alternate address (see [Server keys](#server-keys)). The hub never sees the address, only compares keys. Devices without it count as compatible.
 - `serverName` (optional): the name the user gave this music server in the app, as it is shown there (up to 40 characters; longer ones are cut, control characters dropped). Never the address or the user name. The hub shows it as the name of the device's [room](#rooms).
 
-The hub answers with `welcome`: `{ t, v, you, room, rooms, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `room` is the device's own room (for a web remote the [default room](#rooms), `null` while no player is connected), `rooms` the list described under [Rooms](#rooms), and `state` the latest state of the device's room (for a web remote: of the [default room](#rooms)). A web remote also gets `states`, the latest state of every room by room id. `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`, plus `room` (players), `follower`, `groupCapable`, `castFrom` and `fixedVolume` when they apply. `active` marks the active device of the device's room, so there is one per room. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
+The hub answers with `welcome`: `{ t, v, you, room, rooms, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `room` is the device's own room (for a web remote the [default room](#rooms), `null` while no player is connected), `rooms` the list described under [Rooms](#rooms), and `state` the latest state of the device's room (for a web remote: of the [default room](#rooms)). A web remote also gets `states`, the latest state of every room by room id, and `update` when a newer hub version exists (see [Update notice](#update-notice)). `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`, plus `room` (players), `follower`, `groupCapable`, `castFrom` and `fixedVolume` when they apply. `active` marks the active device of the device's room, so there is one per room. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
 
 ## Device messages (players)
 
@@ -54,7 +54,7 @@ Queue and library commands (players that support them; others ignore them):
 
 ## Messages from the hub
 
-`devices` `{ devices, rooms }`, `state` `{ state, room }` (players get the states of their own room, web remotes those of every room), `queue` `{ from, queue }`, `browse` `{ rid, from, req }` (to players), `browse-result` (to the requester), `art-request` `{ rid, coverArt, size }` (to a player, for `GET /api/art`), `command` (`from` is a device id or `api`/`hub`), `yield` `{ to }`, `takeover` `{ from, state, ageMs, fresh, server }`, `queue-changed` (only sent to devices on the same music server + account), `settings` `{ category, value }`, `sync-config` `{ config }`, `transfer-failed` `{ to, reason }`, `pong`.
+`devices` `{ devices, rooms }`, `state` `{ state, room }` (players get the states of their own room, web remotes those of every room), `queue` `{ from, queue }`, `browse` `{ rid, from, req }` (to players), `browse-result` (to the requester), `art-request` `{ rid, coverArt, size }` (to a player, for `GET /api/art`), `command` (`from` is a device id or `api`/`hub`), `yield` `{ to }`, `takeover` `{ from, state, ageMs, fresh, server }`, `queue-changed` (only sent to devices on the same music server + account), `settings` `{ category, value }`, `sync-config` `{ config }`, `transfer-failed` `{ to, reason }`, `update` `{ version, current, url }` (to web remotes, see [Update notice](#update-notice)), `pong`.
 
 `transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`, `started_elsewhere`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again (not with `started_elsewhere`: then another device plays).
 
@@ -76,7 +76,7 @@ Play pressed on the device itself works like this: a device that reports `state`
 
 A room is one music server + account: every player whose server keys overlap with another's, directly or through further players, is in the same room. The main and the alternate address of a server therefore end up in one room as soon as one device knows both. Each room plays on its own: it has its own active device and its own state, and Play on one server never pauses another.
 
-- **Room id**: `r-` followed by the first 12 hex characters of the smallest server key in the room (compared as text). Players that send no server keys share the room `r-none`. With the hub's server check switched off (`HUB_SERVER_CHECK=false`) all players form one room. Treat the id as opaque: it can change when a device with a further address joins or leaves; the latest `devices` message is always right.
+- **Room id**: `r-` followed by the first 12 hex characters of the smallest server key in the room (compared as text). Players that send no server keys share the room `r-none`. With the hub's server check switched off (`HUB_SERVER_CHECK=off`) all players form one room. Treat the id as opaque: it can change when a device with a further address joins or leaves; the latest `devices` message is always right.
 - **`rooms`** (in `welcome` and `devices`): `[{ id, name?, n?, active }]`, one entry per room with at least one listed player, ordered by the room's earliest connected player. `active` is the id of the room's active device or `null`.
 - **`name`**: the `serverName` of the room's earliest connected player that sent one. Missing when none did. Apps show it exactly as given; without one they show their own word for "Music server". The hub never sends the address or the user name.
 - **`n`**: set when two or more listed rooms carry the same name (compared without case and surrounding spaces; rooms without a name count as one name). They are numbered 1, 2, … in `rooms` order, and apps show the number after the name: "Music server (1)", "Music server (2)". Two accounts on one server are told apart this way without showing who they are.
@@ -93,6 +93,17 @@ Test value (the token of the [server key test vector](#server-keys), `0123456789
 | Phone | `https://other.example.com/` · `alice` | none | `0d955ec0cd18f7035645594292895177c061d8cf8614ed1ee2bc698f7071d426` | `r-0d955ec0cd18` |
 
 `rooms` is then `[{ "id": "r-5a80d5bd7179", "name": "Server A", "active": null }, { "id": "r-0d955ec0cd18", "active": null }]`: the apps show "Server A" and "Music server". If the phone sends `serverName: "Server A"` too, both rooms get the name and `n` 1 and 2: "Server A (1)", "Server A (2)". The PC and the phone can play at the same time; Play on the TV pauses the PC.
+
+## Update notice
+
+The hub looks up the newest released version of itself on GitHub (`GET https://api.github.com/repos/Psysonic/psysonic-hub/releases/latest`, which leaves out release candidates and drafts) about a minute after it starts and then once a day. It never updates itself.
+
+- When that version is higher than the hub's own, web remotes get `update` `{ version, current, url }`: `version` is the new version (`"0.5.0"`), `current` the hub's own, `url` the release notes on GitHub. It comes in `welcome` and, when the hub finds it while the page is open, as an `update` message. Players do not get it.
+- Versions compare as `MAJOR.MINOR.PATCH` (`0.10.0` is higher than `0.9.9`). A hub that runs a release candidate counts the final version of it as newer (`0.5.0` over `0.5.0-rc.2`).
+- No answer, an error or a version that is not higher: no `update`, and the next look the following day. The notice stays until the hub runs the new version; it cannot be dismissed, because the hub and the apps work best on the same version.
+- `HUB_UPDATE_CHECK=off` switches the lookup off: the hub then makes no request to GitHub at all. `GET /health` never says whether an update exists.
+
+Fixed test cases: `test/update-check.test.ts`.
 
 ## Server keys
 

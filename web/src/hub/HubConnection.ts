@@ -144,6 +144,8 @@ export class HubConnection {
         return applyState(m.state, m.room);
       case 'queue':
         return set({ queues: { ...queues, [m.from]: m.queue } });
+      case 'update':
+        return set({ update: { version: m.version, current: m.current, url: m.url } });
       case 'sync-config':
         return set({ syncConfig: m.config ?? {} });
       case 'browse-result':

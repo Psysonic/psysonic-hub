@@ -169,6 +169,24 @@ describe('HubConnection', () => {
     expect(ws.sent.at(-1)).toEqual({ t: 'group-output', to: 'desk', enabled: true });
   });
 
+  it('learns about a newer hub version from the welcome or later from an update message', () => {
+    const update = {
+      version: '0.5.0',
+      current: '0.4.3',
+      url: 'https://github.com/Psysonic/psysonic-hub/releases/tag/v0.5.0',
+    };
+    const hub = new HubConnection();
+    hub.connect();
+    const ws = FakeSocket.all[0];
+    ws.open();
+    ws.receive(welcome);
+    expect(useHubStore.getState().update).toBeNull();
+    ws.receive({ t: 'update', ...update });
+    expect(useHubStore.getState().update).toEqual(update);
+    ws.receive({ ...welcome, update: { ...update, version: '0.5.1' } });
+    expect(useHubStore.getState().update?.version).toBe('0.5.1');
+  });
+
   describe('with two music servers (the test value of docs/PROTOCOL.md, "Rooms")', () => {
     const A = 'r-5a80d5bd7179';
     const B = 'r-0d955ec0cd18';

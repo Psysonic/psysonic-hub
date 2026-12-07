@@ -176,5 +176,11 @@
   "devices.room.showHere": "Afficher dans la télécommande",
   "devices.room.tapShows": "Affiche ce serveur de musique dans la télécommande. La musique reste où elle est.",
   "devices.room.playing": "En lecture : {{track}}",
-  "devices.room.paused": "En pause : {{track}}"
+  "devices.room.paused": "En pause : {{track}}",
+  "update.button": "Mise à jour {{version}}",
+  "update.title": "La version {{version}} est disponible",
+  "update.current": "Vous utilisez la {{current}}.",
+  "update.whatsNew": "Quoi de neuf ?",
+  "update.howTo": "Comment mettre à jour",
+  "update.folderHint": "À exécuter dans le dossier qui contient votre docker-compose.yml."
 }

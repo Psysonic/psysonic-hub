@@ -17,7 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run build && npm run test:server && npm run test:web",
-    "test:server": "node test/hub.test.ts && node test/library.test.ts && node test/tokens.test.ts && node test/password-rules.test.ts && node test/web-password.test.ts && node test/password-api.test.ts && node test/auth-api.test.ts && node test/hardening.test.ts && node test/security.test.ts && node test/server-keys.test.ts && node test/quick-connect.test.ts && node test/cover.test.ts && node test/handoff.test.ts && node test/rooms.test.ts",
+    "test:server": "node test/hub.test.ts && node test/library.test.ts && node test/tokens.test.ts && node test/password-rules.test.ts && node test/web-password.test.ts && node test/password-api.test.ts && node test/auth-api.test.ts && node test/hardening.test.ts && node test/security.test.ts && node test/server-keys.test.ts && node test/quick-connect.test.ts && node test/cover.test.ts && node test/handoff.test.ts && node test/rooms.test.ts && node test/update-check.test.ts",
     "test:web": "vitest run --config web/vite.config.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
   },

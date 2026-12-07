@@ -78,6 +78,34 @@ svg.qr {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 14px;
 }
+/* a command shown in full: it wraps at spaces on narrow screens instead of being cut off.
+   The command keeps room for its longest part (--longest, set by CopyCommand); without that room
+   beside Copy, Copy moves below it. */
+.copy-command .copy-row {
+  flex-wrap: wrap;
+}
+.copy-command-label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+.copy-command code {
+  flex: 1 1 calc(var(--longest, 20ch) + 2 * 12px + 2px); /* text + padding + border */
+  min-width: 0;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.copy-command-part {
+  display: inline-block; /* moves to the next line as a whole; wraps inside only when it alone is too wide */
+}
 .icon-label {
   display: inline-flex;
   align-items: center;
