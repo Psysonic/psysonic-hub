@@ -2,9 +2,13 @@ import { CircleAlert } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { inRoom, shownRoom } from '../../rooms/shownRoom.ts';
 import { useHubStore } from '../../store/useHubStore.ts';
 import type { Device } from '../../types.ts';
+import { joinMeta } from '../../utils/joinMeta.ts';
 import { DeviceTile } from './DeviceTile.tsx';
+import { OtherRoomTile } from './OtherRoomTile.tsx';
+import { RoomGroup } from './RoomGroup.tsx';
 
 /** How long a failed switch stays on screen. */
 const ERROR_MS = 10_000;
@@ -23,6 +27,7 @@ const REASONS: Record<string, string> = {
   cast_timeout: 'devices.failed.loadFailed',
   device_cannot_play: 'devices.failed.cannotPlay',
   timeout: 'devices.failed.noAnswer',
+  started_elsewhere: 'devices.failed.startedElsewhere',
 };
 
 export function DevicesCard() {
@@ -30,6 +35,9 @@ export function DevicesCard() {
   const devices = useHubStore((s) => s.devices);
   const serverCheck = useHubStore((s) => s.serverCheck);
   const error = useHubStore((s) => s.transferError);
+  const rooms = useHubStore((s) => s.rooms);
+  const roomStates = useHubStore((s) => s.roomStates);
+  const shown = useHubStore(shownRoom);
 
   useEffect(() => {
     if (!error) return;
@@ -37,12 +45,28 @@ export function DevicesCard() {
     return () => clearTimeout(timer);
   }, [error]);
 
-  const active = devices.find((d) => d.active);
+  // The remote shows one room (music server + account) at a time: groups only form there.
+  const here = (d: Device) => inRoom(shown, d);
+  const active = devices.find((d) => d.active && here(d));
   // Only a group-capable player leads a group (a Cast receiver or a TV app plays on its own).
   const leader = active?.groupCapable ? active : undefined;
-  const leadsGroup = devices.some((d) => d.follower);
+  const leadsGroup = devices.some((d) => d.follower && here(d));
   const canJoin = (d: Device) =>
-    !!leader && d.id !== leader.id && !!d.groupCapable && (!serverCheck || sameServer(leader, d));
+    !!leader && here(d) && d.id !== leader.id && !!d.groupCapable && (!serverCheck || sameServer(leader, d));
+
+  /** What another room plays, in words, for its active device's tile. */
+  const playingThere = (room: string) => {
+    const s = roomStates[room]?.state;
+    const track = joinMeta(s?.title, s?.artist);
+    return s && track ? t(s.playing ? 'devices.room.playing' : 'devices.room.paused', { track }) : undefined;
+  };
+
+  const tile = (d: Device) =>
+    here(d) || !d.room ? (
+      <DeviceTile key={d.id} device={d} leadsGroup={d.active && leadsGroup} canJoin={canJoin(d)} />
+    ) : (
+      <OtherRoomTile key={d.id} device={d} room={d.room} nowPlaying={d.active ? playingThere(d.room) : undefined} />
+    );
 
   const name = (id?: string) => devices.find((d) => d.id === id)?.name ?? t('devices.unknown');
   const reasonKey = error ? REASONS[error.reason] : undefined;
@@ -50,11 +74,18 @@ export function DevicesCard() {
   return (
     <section id="devicesCard" className="card">
       <h2>{t('devices.playOn')}</h2>
-      <div id="devices">
-        {devices.map((d) => (
-          <DeviceTile key={d.id} device={d} leadsGroup={d.active && leadsGroup} canJoin={canJoin(d)} />
-        ))}
-      </div>
+      {rooms.length > 1 ? (
+        // Several music servers: one group each (docs/PROTOCOL.md, "Rooms"). One server looks as it always did.
+        <div id="devices" className="rooms">
+          {rooms.map((r) => (
+            <RoomGroup key={r.id} room={r} shown={r.id === shown}>
+              {devices.filter((d) => d.room === r.id).map(tile)}
+            </RoomGroup>
+          ))}
+        </div>
+      ) : (
+        <div id="devices">{devices.map(tile)}</div>
+      )}
       <div className="sub gap-top-sm">{devices.length ? '' : t('devices.none')}</div>
       <div role="status">
         {error && (

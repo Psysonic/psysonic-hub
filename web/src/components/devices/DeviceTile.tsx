@@ -1,14 +1,9 @@
-import { Cast, Check, Monitor, Plus, Smartphone, Tv } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { hub } from '../../hub/HubConnection.ts';
 import type { Device } from '../../types.ts';
-
-function OutputIcon({ device }: { device: Device }) {
-  if (device.castFrom) return <Cast aria-hidden="true" />;
-  if (device.kind === 'tv') return <Tv aria-hidden="true" />;
-  return device.kind === 'phone' ? <Smartphone aria-hidden="true" /> : <Monitor aria-hidden="true" />;
-}
+import { OutputIcon } from './OutputIcon.tsx';
 
 /** Adds a device to the playing device's group, or (pressed) takes it out again. */
 function JoinButton({ device }: { device: Device }) {
@@ -44,7 +39,7 @@ interface Props {
   canJoin: boolean;
 }
 
-/** A player. A tap moves playback there and ends a running group. */
+/** A player of the shown music server. A tap moves playback there and ends a running group. */
 export function DeviceTile({ device, leadsGroup, canJoin }: Props) {
   const { t } = useTranslation();
   const selected = device.active || !!device.follower;
@@ -61,7 +56,9 @@ export function DeviceTile({ device, leadsGroup, canJoin }: Props) {
       >
         <OutputIcon device={device} />
         {source && <span className="cast-source">{source}</span>}
-        <span className="name">{device.name}</span>
+        <span className="label">
+          <span className="name">{device.name}</span>
+        </span>
         {device.active && <PlayingChip leadsGroup={leadsGroup} />}
       </button>
       {canJoin && <JoinButton device={device} />}

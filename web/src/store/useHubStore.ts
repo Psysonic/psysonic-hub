@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { inShownRoom } from '../rooms/shownRoom.ts';
 import type {
   AuthMode,
   ConnectionStatus,
@@ -8,8 +9,10 @@ import type {
   Page,
   QueueWindow,
   RelayedState,
+  RoomInfo,
   SyncCategory,
   SyncConfig,
+  UpdateInfo,
 } from '../types.ts';
 
 export interface HubState {
@@ -20,6 +23,15 @@ export interface HubState {
   login: { visible: boolean; message: Notice | null };
   /** Players only (web remotes are not listed). */
   devices: Device[];
+  /** One room per music server + account, in the hub's order (docs/PROTOCOL.md, "Rooms"). */
+  rooms: RoomInfo[];
+  /** The latest state of every room, with when it arrived. */
+  roomStates: Record<string, RoomState>;
+  /** The room the user picked for the remote; null follows the default room. */
+  view: string | null;
+  /** Where playback started last: the remote shows it while nothing was picked. */
+  defaultRoom: string | null;
+  /** The shown room's state (kept from `roomStates`). */
   state: RelayedState | null;
   /** When `state` arrived (positions are extrapolated from it). */
   stateAt: number;
@@ -34,6 +46,13 @@ export interface HubState {
   serverCheck: boolean;
   /** The last switch this page asked for that did not happen (shown under Play on). */
   transferError: TransferError | null;
+  /** A newer hub version, when the hub found one (docs/PROTOCOL.md, "Update notice"). */
+  update: UpdateInfo | null;
+}
+
+export interface RoomState {
+  state: RelayedState;
+  at: number;
 }
 
 export interface TransferError {
@@ -49,6 +68,10 @@ export const initialHubState: HubState = {
   status: 'notConnected',
   login: { visible: false, message: null },
   devices: [],
+  rooms: [],
+  roomStates: {},
+  view: null,
+  defaultRoom: null,
   state: null,
   stateAt: 0,
   queues: {},
@@ -58,10 +81,12 @@ export const initialHubState: HubState = {
   page: 'remote',
   serverCheck: true,
   transferError: null,
+  update: null,
 };
 
 /** What the hub told this page. Written by the connection, read by the components. */
 export const useHubStore = create<HubState>()(() => ({ ...initialHubState }));
 
-/** The device that is playing, if any. */
-export const selectActiveDevice = (s: HubState): Device | undefined => s.devices.find((d) => d.active);
+/** The device that plays in the shown room, if any: the remote's buttons reach it. */
+export const selectActiveDevice = (s: HubState): Device | undefined =>
+  s.devices.find((d) => d.active && inShownRoom(s, d));

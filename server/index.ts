@@ -14,9 +14,12 @@ import { loadConfig } from './config.ts';
 import { createHub, PROTOCOL } from './core.ts';
 import { baseHeaders, BRAND_CSP, readJson, sendJson, setSecureCheck } from './http.ts';
 import { createLibrary } from './library.ts';
+import { createPasswordSettings } from './passwordSettings.ts';
 import { createQuickConnect } from './quickConnect.ts';
 import { loadStaticFiles } from './static.ts';
 import { createDeviceToken } from './tokens.ts';
+import { createUpdateCheck } from './updateCheck.ts';
+import { loadWebPassword } from './webPassword.ts';
 
 const { cfg, errors, warnings } = loadConfig();
 if (errors.length) {
@@ -32,7 +35,17 @@ if (deviceToken.fresh) {
   if (!cfg.dataDir) console.warn('[hub] HUB_DATA_DIR is not set: this token changes on every restart.');
 }
 
-const auth = createAuth(cfg, deviceToken.get);
+// The web login: HUB_USER/HUB_PASSWORD, or a password changed in the web page (kept in the data dir).
+const { password: webPassword, notes: passwordNotes } = await loadWebPassword({
+  envUser: cfg.user, envPassword: cfg.password, dataDir: cfg.dataDir,
+});
+for (const note of passwordNotes) console.log(`[hub] ${note}`);
+if (webPassword.weak()) {
+  console.warn(`[security] The web password looks guessable. ${webPassword.canStore
+    ? 'Change it in the web page under Settings.' : 'Change HUB_PASSWORD (or set HUB_DATA_DIR to change it in the web page).'}`);
+}
+
+const auth = createAuth(cfg, deviceToken.get, webPassword);
 setSecureCheck(auth.isSecure);
 const hub = createHub({
   dataDir: cfg.dataDir, maxDevices: cfg.maxDevices, serverCheck: cfg.serverCheck, yieldTimeoutMs: cfg.yieldTimeoutMs,
@@ -42,9 +55,25 @@ process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e)
 const library = createLibrary({ hub });
 const api = createApi({ hub, library, auth, cfg, baseHeaders });
 const quick = createQuickConnect();
+const passwordSettings = createPasswordSettings({
+  auth,
+  password: webPassword,
+  secrets: () => [deviceToken.get(), cfg.apiToken, cfg.apiTokenReadonly],
+  onSessionsEnded: (ids) => closeSessionSockets(ids),
+});
 
 // The running version (the release workflow sets it in package.json), shown in the web page's footer.
 const VERSION: string = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
+// The update notice: a look at GitHub at most once a day, a notice in the web page (HUB_UPDATE_CHECK=off: never).
+createUpdateCheck({
+  current: VERSION,
+  enabled: cfg.updateCheck,
+  onFound: (info) => {
+    console.log(`[hub] Version ${info.version} is available (running ${info.current}): ${info.url}`);
+    hub.setUpdate(info);
+  },
+}).start();
 
 const HELLO_TIMEOUT_MS = 5000;
 const PING_MS = 30000;
@@ -104,12 +133,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && route === '/health') return sendJson(res, 200, { ok: true, protocol: PROTOCOL, version: VERSION });
 
     // ---- web login ----
-    if (route === '/auth/config' && req.method === 'GET') return sendJson(res, 200, { mode: auth.mode });
+    if (route === '/auth/config' && req.method === 'GET') return sendJson(res, 200, { mode: auth.mode() });
     if (route === '/auth/me' && req.method === 'GET') {
       return auth.sessionFromReq(req) ? sendJson(res, 200, { ok: true }) : sendJson(res, 401, { error: 'unauthorized' });
     }
     // ---- settings: the device token (signed-in page only, never the read-only API token) ----
     if (route === '/settings/token') return handleTokenSettings(req, res);
+    // ---- settings: the web login's password (see passwordSettings.ts) ----
+    if (route === '/settings/password') return await passwordSettings(req, res);
 
     if (route.startsWith('/auth/') && req.method === 'POST') {
       // Only this site's own page may sign in or out (no cross-site form posts).
@@ -117,7 +148,7 @@ const server = http.createServer(async (req, res) => {
       if (!same.ok) return sendJson(res, same.status, { error: same.status === 415 ? 'json_required' : 'cross_site_request' });
     }
     if (route === '/auth/login' && req.method === 'POST') {
-      if (auth.mode !== 'password') return sendJson(res, 404, { error: 'login_disabled' });
+      if (auth.mode() !== 'password') return sendJson(res, 404, { error: 'login_disabled' });
       let body;
       try { body = await readJson(req, 2048); } catch { return sendJson(res, 400, { error: 'bad_json' }); }
       const out = await auth.login(body.user, body.password, req);
@@ -131,8 +162,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (route === '/auth/logout' && req.method === 'POST') {
       const sid = auth.logout(req);
-      // Signing out also ends the page's open WebSocket(s); a socket must not outlive its session.
-      if (sid) for (const c of wss.clients as Set<Conn>) if (c.sessionId === sid) c.close(4005, 'signed out');
+      if (sid) closeSessionSockets([sid]);
       return sendJson(res, 200, { ok: true }, { 'set-cookie': auth.clearCookie(req) });
     }
 
@@ -275,7 +305,7 @@ wss.on('connection', (ws, req) => {
   };
 
   // A browser session counts only for this site's own pages (cross-site WebSocket hijacking guard).
-  const sessionId = auth.mode === 'password' ? auth.sessionFromReq(req) : null;
+  const sessionId = auth.mode() === 'password' ? auth.sessionFromReq(req) : null;
   const sessionOk = !!sessionId && auth.originOk(req);
   let id: string | null = null;
   let remoteOnly = false; // web remotes can control devices but are not players
@@ -303,7 +333,7 @@ wss.on('connection', (ws, req) => {
       }
       if (typeof m.deviceId !== 'string' || !/^[\w-]{4,64}$/.test(m.deviceId)) return ws.close(4006, 'bad deviceId');
       const kind = !byToken ? 'web' : m.kind; // a session login is always a web remote
-      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, castFrom: m.castFrom, castId: m.castId, groupCapable: m.groupCapable === true, server: m.server });
+      const joined = hub.join(m.deviceId, { ws, name: m.name, kind, castFrom: m.castFrom, castId: m.castId, groupCapable: m.groupCapable === true, server: m.server, serverName: m.serverName });
       if (joined.error) return ws.close(4007, joined.error);
       clearTimeout(helloTimer);
       id = m.deviceId;
@@ -336,7 +366,7 @@ wss.on('connection', (ws, req) => {
         case 'takeover-failed':
           return remoteOnly ? undefined : hub.takeoverFailed(id, m.reason);
         case 'server': // the user switched music server/account on this device
-          return remoteOnly ? undefined : hub.setServer(id, m.server);
+          return remoteOnly ? undefined : hub.setServer(id, m.server, m.serverName);
         case 'queue-changed': // only to devices that share this device's music server + account
           return remoteOnly ? undefined : hub.relayToCompatible(id, { t: 'queue-changed', from: id });
         case 'cover':
@@ -372,6 +402,12 @@ wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
 });
 
+/** Signing out (or a password change) also ends those pages' open WebSockets; a socket must not outlive its session. */
+function closeSessionSockets(ids: string[]) {
+  const ended = new Set(ids);
+  for (const c of wss.clients as Set<Conn>) if (c.sessionId && ended.has(c.sessionId)) c.close(4005, 'signed out');
+}
+
 // Drop dead connections (phones losing signal etc.)
 setInterval(() => {
   for (const ws of wss.clients as Set<Conn>) {
@@ -395,5 +431,5 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 
 server.listen(cfg.port, cfg.bind, () => {
   const apiOn = cfg.apiToken || cfg.apiTokenReadonly ? 'tokens set' : 'no tokens (session only)';
-  console.log(`psysonic-hub listening on :${cfg.port} (protocol v${PROTOCOL}, web login: ${auth.mode}, api: ${apiOn})`);
+  console.log(`psysonic-hub listening on :${cfg.port} (protocol v${PROTOCOL}, web login: ${auth.mode()}, api: ${apiOn})`);
 });

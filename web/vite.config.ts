@@ -15,6 +15,7 @@ export default defineConfig({
       '/auth': HUB,
       '/health': HUB,
       '/settings/token': HUB,
+      '/settings/password': HUB,
       '/quick-connect': HUB,
       '/manifest.webmanifest': HUB,
       '/logo.svg': HUB,

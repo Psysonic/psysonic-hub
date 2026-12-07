@@ -124,4 +124,94 @@ function setup() {
   assert.equal(last(ws.web, 'transfer-failed')?.reason, 'queue_unavailable');
 }
 
+// ---- 3. Play pressed on a device itself, while another device plays ----
+// Only one device plays at a time. The device that reports `playing` becomes the active one, and the
+// device that played before is told to pause (from "hub"). The remote's buttons then reach the new one.
+const pausedByHub = (ws: FakeSocket) => {
+  const c = last(ws, 'command');
+  return c?.action === 'pause' && c.from === 'hub';
+};
+// the PC plays, Play is pressed on the TV
+{
+  const { hub, ws, play, dev } = setup();
+  play('pc');
+  hub.reportState('tv', { trackId: 't9', positionSec: 0, playing: true });
+  assert.ok(pausedByHub(ws.pc), 'the PC is told to pause');
+  assert.ok(dev('tv').active && !dev('pc').active, 'the TV is the active device');
+  assert.equal(last(ws.web, 'state')?.state.trackId, 't9', 'the web page shows what the TV plays');
+  ws.pc.inbox.length = 0;
+  assert.equal(hub.apiCommand('pause', null).error, undefined);
+  assert.equal(last(ws.tv, 'command')?.action, 'pause', 'Pause in the remote reaches the TV');
+  assert.equal(last(ws.pc, 'command'), undefined, '… and not the PC');
+}
+// the same with every kind of player on either side
+for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'android']] as const) {
+  const { hub, ws, play, dev } = setup();
+  play(a);
+  hub.reportState(b, { trackId: 't9', positionSec: 0, playing: true });
+  assert.ok(pausedByHub(ws[a]), `${a} plays, Play on ${b}: ${a} is told to pause`);
+  assert.ok(dev(b).active && !dev(a).active, `${a} plays, Play on ${b}: ${b} is the active device`);
+}
+// the two use different music servers: each server is a room of its own and plays on its own (test/rooms.test.ts)
+{
+  const hub = createHub({ yieldTimeoutMs: YIELD_MS });
+  const pc = socket();
+  const tv = socket();
+  hub.join('pc', { ws: pc, name: 'PC', kind: 'desktop', server: ['aaaaaaaa'], groupCapable: true });
+  hub.join('tv', { ws: tv, name: 'TV', kind: 'tv', server: ['bbbbbbbb'] });
+  hub.reportState('pc', { trackId: 't1', positionSec: 10, playing: true });
+  hub.reportState('tv', { trackId: 't9', positionSec: 0, playing: true });
+  assert.equal(last(pc, 'command'), undefined, 'another music server: the PC plays on');
+  assert.ok(hub.deviceList().every((d) => d.active), 'both are the active device of their room');
+}
+// a group plays (PC leads, Android follows): Play on the TV ends the group and pauses the PC
+{
+  const { hub, ws, play, check, dev } = setup();
+  play('pc');
+  check('android', true);
+  hub.reportState('tv', { trackId: 't9', positionSec: 0, playing: true });
+  assert.ok(last(ws.android, 'group-stop'), 'the follower stops');
+  assert.ok(pausedByHub(ws.pc), 'the leader is told to pause');
+  assert.ok(dev('tv').active && !dev('android').follower);
+}
+// a device that only reports it is idle takes nothing over
+{
+  const { hub, ws, play, dev } = setup();
+  play('pc');
+  hub.reportState('tv', { trackId: 't9', positionSec: 0, playing: false });
+  assert.equal(last(ws.pc, 'command'), undefined, 'an idle report pauses nobody');
+  assert.ok(dev('pc').active && !dev('tv').active);
+  assert.equal(last(ws.web, 'state')?.state.trackId, 't1', 'the web page keeps showing the PC');
+}
+// Play on a third device while a switch is still waiting for the old device: the newest Play wins
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv'); // the PC is asked to yield
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true });
+  assert.ok(pausedByHub(ws.pc), 'the PC is told to pause');
+  hub.yielded('pc', true); // the PC answers late
+  await wait(YIELD_MS + 30);
+  assert.equal(last(ws.tv, 'takeover'), undefined, 'the TV does not start on top of Android');
+  assert.ok(dev('android').active, 'Android keeps playing as the active device');
+  assert.equal(last(ws.android, 'command'), undefined, 'nobody pauses Android');
+  assert.equal(last(ws.web, 'transfer-failed')?.reason, 'started_elsewhere', 'the web page learns why');
+  assert.ok(pausedByHub(ws.pc), 'the PC is not told to play again');
+  // the web page names the device that plays now: it is already listed as active when the reason arrives
+  const failedAt = ws.web.inbox.findIndex((m) => m.t === 'transfer-failed');
+  const listed = ws.web.inbox.slice(0, failedAt).reverse().find((m) => m.t === 'devices');
+  assert.equal(listed?.devices.find((d: any) => d.active)?.id, 'android');
+}
+// while it is asked to yield, the old device still reports that it plays: the switch goes ahead
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.reportState('pc', { trackId: 't1', positionSec: 11, playing: true });
+  hub.yielded('pc', true);
+  assert.ok(last(ws.tv, 'takeover'), 'the TV takes over');
+  assert.equal(last(ws.web, 'transfer-failed'), undefined);
+  assert.ok(dev('tv').active);
+}
+
 console.log('handoff tests passed');

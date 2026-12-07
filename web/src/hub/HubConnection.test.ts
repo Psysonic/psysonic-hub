@@ -168,4 +168,77 @@ describe('HubConnection', () => {
     hub.groupOutput('desk', true);
     expect(ws.sent.at(-1)).toEqual({ t: 'group-output', to: 'desk', enabled: true });
   });
+
+  it('learns about a newer hub version from the welcome or later from an update message', () => {
+    const update = {
+      version: '0.5.0',
+      current: '0.4.3',
+      url: 'https://github.com/Psysonic/psysonic-hub/releases/tag/v0.5.0',
+    };
+    const hub = new HubConnection();
+    hub.connect();
+    const ws = FakeSocket.all[0];
+    ws.open();
+    ws.receive(welcome);
+    expect(useHubStore.getState().update).toBeNull();
+    ws.receive({ t: 'update', ...update });
+    expect(useHubStore.getState().update).toEqual(update);
+    ws.receive({ ...welcome, update: { ...update, version: '0.5.1' } });
+    expect(useHubStore.getState().update?.version).toBe('0.5.1');
+  });
+
+  describe('with two music servers (the test value of docs/PROTOCOL.md, "Rooms")', () => {
+    const A = 'r-5a80d5bd7179';
+    const B = 'r-0d955ec0cd18';
+    const pc = { id: 'pc', name: 'PC', kind: 'desktop', active: true, server: ['5a80'], room: A };
+    const tv = { id: 'tv', name: 'TV', kind: 'tv', active: false, server: ['5a80'], room: A };
+    const phone = { id: 'phone', name: 'Phone', kind: 'phone', active: true, server: ['0d95'], room: B };
+    const rooms = [
+      { id: A, name: 'Server A', active: 'pc' },
+      { id: B, active: 'phone' },
+    ];
+    const a1 = { from: 'pc', ts: 1, trackId: 'a1', playing: true };
+    const b1 = { from: 'phone', ts: 1, trackId: 'b1', playing: true };
+
+    function connected() {
+      const hub = new HubConnection();
+      hub.connect();
+      const ws = FakeSocket.all[0];
+      ws.open();
+      ws.receive({ ...welcome, room: B, rooms, devices: [pc, tv, phone], state: b1, states: { [A]: a1, [B]: b1 } });
+      return { hub, ws };
+    }
+
+    const commands = (ws: FakeSocket) => ws.sent.filter((m) => (m as { t: string }).t === 'command');
+
+    it("shows the default room and sends its commands to that room's playing device", () => {
+      const { hub, ws } = connected();
+      expect(useHubStore.getState().state?.trackId).toBe('b1');
+      hub.command('next');
+      expect(commands(ws).at(-1)).toEqual({ t: 'command', to: 'phone', action: 'next' });
+    });
+
+    it("another room's state is kept but not shown; picking that room shows it and reaches its device", () => {
+      const { hub, ws } = connected();
+      hub.showRoom(A);
+      ws.receive({ t: 'state', room: B, state: { ...b1, trackId: 'b2' } });
+      expect(useHubStore.getState().state?.trackId).toBe('a1');
+      hub.command('toggle');
+      expect(commands(ws).at(-1)).toEqual({ t: 'command', to: 'pc', action: 'toggle' });
+      hub.showRoom(B);
+      expect(useHubStore.getState().state?.trackId).toBe('b2');
+    });
+
+    it('while nothing is picked, the remote follows the room where playback started last', () => {
+      const { ws } = connected();
+      ws.receive({ t: 'state', room: A, state: { ...a1, from: 'tv', trackId: 'a2' } });
+      expect(useHubStore.getState().state?.trackId).toBe('a2');
+    });
+
+    it("a failed switch names the device that was playing in the target's room", () => {
+      const { ws } = connected();
+      ws.receive({ t: 'transfer-failed', to: 'tv', reason: 'queue_save_failed' });
+      expect(useHubStore.getState().transferError).toMatchObject({ to: 'tv', from: 'pc' });
+    });
+  });
 });

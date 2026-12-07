@@ -7,8 +7,10 @@ import path from 'node:path';
 
 import type { WebSocket } from 'ws';
 
-import type { Device, DeviceKind, PlayerState, QueueTrack, QueueWindow, RelayedState, SyncCategory } from '../shared/protocol.ts';
+import type { Device, DeviceKind, PlayerState, QueueTrack, QueueWindow, RelayedState, RoomInfo, SyncCategory, UpdateInfo } from '../shared/protocol.ts';
 import { PROTOCOL } from '../shared/protocol.ts';
+import type { Room } from './rooms.ts';
+import { cleanServerName, groupRooms, numberSameNames } from './rooms.ts';
 
 export { PROTOCOL };
 
@@ -23,16 +25,21 @@ interface DeviceEntry {
   name: string;
   kind: DeviceKind;
   server: string[];
+  /** The name the user gave this music server in the app (names the device's room). */
+  serverName?: string;
   state: (PlayerState & { ts: number }) | null; // the latest state THIS device reported
   queue: QueueWindow | null; // the latest queue window THIS device reported
 }
 interface Cover { trackId: string; mime: string; buf: Buffer; etag: string }
+/** A room's playback: its active device, the state that device reported and the cover it uploaded. */
+interface RoomState { activeId: string | null; lastState: RelayedState | null; cover: Cover | null }
 interface PendingTransfer {
   to: string;
   prevId: string | null;
   timer: NodeJS.Timeout;
   finish: () => void;
-  abort: (reason: string) => void;
+  /** Cancel the transfer and tell whoever asked. `resume`: the old device plays on where it was. */
+  abort: (reason: string, resume?: boolean) => void;
 }
 export interface ApiResult { status: number; [key: string]: unknown }
 export interface HubOptions { dataDir?: string; maxDevices?: number; serverCheck?: boolean; yieldTimeoutMs?: number }
@@ -78,13 +85,80 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   events.setMaxListeners(100);
 
   const devices = new Map<string, DeviceEntry>();
-  let lastState: RelayedState | null = null; // state reported by the active device
   const followers = new Set<string>();
   const capable = new Set<string>();
-  let activeId: string | null = null;
   let pending: PendingTransfer | null = null; // in-flight transfer
   let lastTakeover: { to: string; by: string } | null = null; // the transfer that was just handed to a device
-  let cover: Cover | null = null;
+
+  // ---- rooms: one per music server + account, each with its own playback (docs/PROTOCOL.md, "Rooms") ----
+  let rooms: Room[] = [];
+  const roomOfDevice = new Map<string, string>(); // player id -> room id (web remotes have none)
+  const roomStates = new Map<string, RoomState>(); // by room id; kept after a room empties, for reconnects
+  let lastStartedRoom: string | null = null; // the room of the device that started playing last
+  const roomState = (roomId: string | undefined): RoomState => {
+    if (!roomId) return { activeId: null, lastState: null, cover: null }; // a web remote: no playback of its own
+    let r = roomStates.get(roomId);
+    if (!r) roomStates.set(roomId, (r = { activeId: null, lastState: null, cover: null }));
+    return r;
+  };
+  const roomStateOf = (id: string) => roomState(roomOfDevice.get(id));
+  /** The active device of `id`'s room. */
+  const activeOf = (id: string) => roomStateOf(id).activeId;
+  /** The room web remotes and the REST API show when none is named: where playback started last. */
+  const defaultRoom = (): string | null =>
+    (lastStartedRoom && rooms.some((r) => r.id === lastStartedRoom) ? lastStartedRoom : listedRooms()[0]?.id) ?? null;
+
+  /** Regroup the players into rooms (after a join, a leave or a server change) and carry each room's playback over. */
+  function regroup() {
+    const players = [...devices].filter(([, d]) => d.kind !== 'web').map(([id, d]) => ({ id, server: d.server, serverName: d.serverName }));
+    const leaderBefore = new Map([...followers].map((f) => [f, activeOf(f)]));
+    const roomBefore = new Map(roomOfDevice);
+    rooms = groupRooms(players, serverCheck);
+    roomOfDevice.clear();
+    for (const r of rooms) for (const m of r.members) roomOfDevice.set(m, r.id);
+    for (const r of rooms) roomStates.set(r.id, carriedState(r, roomBefore));
+    for (const f of followers) if (activeOf(f) !== leaderBefore.get(f)) removeFollower(f);
+    // forget rooms nobody has been in for a while (they are kept for devices that reconnect)
+    for (const id of [...roomStates.keys()].slice(0, Math.max(0, roomStates.size - 64))) {
+      if (!rooms.some((r) => r.id === id)) roomStates.delete(id);
+    }
+  }
+  /** A room's playback after regrouping: its own, or the one its members brought along (the playing one first). */
+  function carriedState(room: Room, roomBefore: Map<string, string>): RoomState {
+    const own = roomStates.get(room.id);
+    const brought = [...new Set(room.members.map((m) => roomBefore.get(m)))]
+      .filter((id): id is string => !!id && id !== room.id)
+      .map((id) => roomStates.get(id));
+    const live = [own, ...brought].filter((s): s is RoomState => !!s?.activeId && room.members.includes(s.activeId));
+    const pick = live.find((s) => s.lastState?.playing) ?? live[0] ?? own;
+    if (!pick) return { activeId: null, lastState: null, cover: null };
+    if (pick === own && (!own.activeId || room.members.includes(own.activeId))) return own;
+    const copy = { ...pick };
+    if (copy.activeId && !room.members.includes(copy.activeId)) copy.activeId = null;
+    return copy;
+  }
+  /** Rooms with at least one listed player (a hidden copy of a Cast receiver does not make a room appear). */
+  function listedRooms(): Room[] {
+    const hidden = duplicateCasts();
+    return numberSameNames(rooms.filter((r) => r.members.some((m) => !hidden.has(m))).map(({ n: _n, ...r }) => r));
+  }
+  const roomList = (): RoomInfo[] =>
+    listedRooms().map(({ id, name, n }) => {
+      const active = roomStates.get(id)?.activeId;
+      return { id, ...(name ? { name } : {}), ...(n ? { n } : {}), active: active && devices.has(active) ? active : null };
+    });
+  const roomExists = (roomId: string) => rooms.some((r) => r.id === roomId);
+  /** Every room's latest state, for web remotes. */
+  const allStates = () =>
+    Object.fromEntries(rooms.flatMap((r) => { const s = roomStates.get(r.id)?.lastState; return s ? [[r.id, s]] : []; }));
+  /** Send to the players of a room and to every web remote (they show any room). */
+  const broadcastRoom = (roomId: string, msg: unknown, exceptId?: string) => {
+    for (const [id, d] of devices) if (id !== exceptId && (d.kind === 'web' || roomOfDevice.get(id) === roomId)) send(d.ws, msg);
+  };
+  const sendRoomState = (roomId: string, exceptId?: string) => {
+    const s = roomStates.get(roomId)?.lastState;
+    if (s) broadcastRoom(roomId, { t: 'state', state: s, room: roomId }, exceptId);
+  };
 
   // ---- shared settings (persisted when a data dir is set) ----
   const settingsFile = dataDir ? path.join(dataDir, 'settings.json') : '';
@@ -180,13 +254,16 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     for (const [id, d] of devices) {
       if (!d.castId) continue;
       const cur = shown.get(d.castId);
-      if (!cur || (id === activeId && cur !== activeId)) shown.set(d.castId, id);
+      if (!cur || (activeOf(id) === id && activeOf(cur) !== cur)) shown.set(d.castId, id);
     }
     return new Set([...devices].filter(([id, d]) => d.castId && shown.get(d.castId) !== id).map(([id]) => id));
   };
   const deviceList = (): Device[] => {
     const hidden = duplicateCasts();
-    return [...devices].filter(([id]) => !hidden.has(id)).map(([id, d]) => ({ id, name: d.name, kind: d.kind, active: id === activeId, follower: followers.has(id), groupCapable: capable.has(id), castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server }));
+    return [...devices].filter(([id]) => !hidden.has(id)).map(([id, d]) => ({
+      id, name: d.name, kind: d.kind, active: activeOf(id) === id, follower: followers.has(id), groupCapable: capable.has(id),
+      castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server, room: roomOfDevice.get(id),
+    }));
   };
   /** Can these two devices share a queue? (same music server + account, when both say which) */
   const compatible = (aId: string, bId: string) => !serverCheck || serversMatch(devices.get(aId)?.server, devices.get(bId)?.server);
@@ -197,63 +274,80 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   const queueMap = (): Record<string, QueueWindow> =>
     Object.fromEntries([...devices].flatMap(([id, d]) => (d.queue ? [[id, d.queue]] : [])));
   const announceDevices = () => {
-    broadcast({ t: 'devices', devices: deviceList() });
+    broadcast({ t: 'devices', devices: deviceList(), rooms: roomList() });
     events.emit('change', 'devices');
   };
 
   // ---- devices ----
-  function join(id: string, { ws, name, kind, server, groupCapable, castFrom, castId }: { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown }) {
+  interface Hello { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown; serverName?: unknown }
+  function join(id: string, { ws, name, kind, server, serverName, groupCapable, castFrom, castId }: Hello) {
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
     followers.delete(id);
     // A Cast receiver a phone announces (named after that phone); it plays on its own, never in a group.
     const castSource = kind === 'phone' && typeof castFrom === 'string' ? castFrom.trim().slice(0, 60) || undefined : undefined;
     if (groupCapable && !castSource && kind !== 'web') capable.add(id); else capable.delete(id);
-    devices.set(id, {
+    const entry: DeviceEntry = {
       castFrom: castSource,
       castId: castSource && typeof castId === 'string' && /^[0-9a-f]{32}$/.test(castId) ? castId : undefined,
       ws,
       name: String(name || 'Unknown').slice(0, 40),
       kind: kind === 'phone' || kind === 'tv' || kind === 'web' ? kind : 'desktop',
       server: cleanServerKeys(server),
+      serverName: cleanServerName(serverName),
       state: null, // the latest state THIS device reported (relative REST commands start from it)
       queue: null, // the latest queue window THIS device reported
-    });
+    };
+    devices.set(id, entry);
+    regroup();
+    const web = entry.kind === 'web';
+    // A player's own room; a web remote has none and starts on the default room.
+    const room = (web ? defaultRoom() : roomOfDevice.get(id)) ?? null;
     send(ws, {
-      t: 'welcome', v: PROTOCOL, you: id, devices: deviceList(), state: lastState,
+      t: 'welcome', v: PROTOCOL, you: id, room, rooms: roomList(), devices: deviceList(),
+      state: roomState(room ?? undefined).lastState,
+      ...(web ? { states: allStates(), ...(update ? { update } : {}) } : {}),
       settings: sharedSettings, syncConfig, syncCatalog: CATALOG, serverCheck, queues: queueMap(),
     });
     announceDevices();
     return {};
   }
 
-  /** The user switched music server/account on a device. */
-  function setServer(id: string, server: unknown) {
+  /** The user switched music server/account on a device, or renamed the server (`serverName` left out = unchanged). */
+  function setServer(id: string, server: unknown, serverName?: unknown) {
     const d = devices.get(id);
     if (!d) return;
     d.server = cleanServerKeys(server);
-    for (const member of followers) if (activeId && !compatible(activeId, member)) removeFollower(member);
+    if (serverName !== undefined) d.serverName = cleanServerName(serverName);
+    regroup();
+    for (const member of followers) {
+      const lead = activeOf(member);
+      if (!lead || !compatible(lead, member)) removeFollower(member);
+    }
     announceDevices();
   }
 
   /** Returns true when the device really left (not when an old connection of it closes). */
   function leave(id: string, ws: WebSocket): boolean {
     if (devices.get(id)?.ws !== ws) return false;
+    const roomId = roomOfDevice.get(id);
+    const r = roomState(roomId);
     followers.delete(id);
     capable.delete(id);
-    if (activeId === id && followers.size) selectOutput(id, false, id);
+    if (r.activeId === id && followersIn(roomId).length) selectOutput(id, false, id);
     devices.delete(id);
     if (pending?.prevId === id) pending.finish(); // the playing device vanished mid-handoff: nothing left to wait for
-    if (activeId === id) {
-      activeId = null;
+    if (r.activeId === id) {
+      r.activeId = null;
       // Like Spotify: when the active device disappears, playback stops. Keep the
       // last position so another device can pick up from there.
-      if (lastState?.from === id) {
-        const pos = (lastState.positionSec ?? 0) + (lastState.playing ? (Date.now() - lastState.ts) / 1000 : 0);
-        lastState = { ...lastState, positionSec: pos, playing: false, ts: Date.now() };
-        broadcast({ t: 'state', state: lastState });
+      if (roomId && r.lastState?.from === id) {
+        const pos = (r.lastState.positionSec ?? 0) + (r.lastState.playing ? (Date.now() - r.lastState.ts) / 1000 : 0);
+        r.lastState = { ...r.lastState, positionSec: pos, playing: false, ts: Date.now() };
+        sendRoomState(roomId);
       }
     }
+    regroup();
     announceDevices();
     return true;
   }
@@ -262,29 +356,44 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   function reportState(id: string, rawState: unknown) {
     if (followers.has(id)) return;
     const state = cleanState(rawState);
-    if (!state) return;
+    const roomId = roomOfDevice.get(id);
+    if (!state || !roomId) return;
+    const r = roomState(roomId);
     const playing = !!state.playing;
     const dev = devices.get(id);
     if (dev) dev.state = { ...state, ts: Date.now() };
-    // Only one device plays at a time: a device that starts playing becomes the
-    // active one and the previously active device is told to pause.
-    if (playing && activeId && activeId !== id) {
-      clearFollowers();
-      const old = devices.get(activeId);
+    const started = playing && !(r.activeId === id && r.lastState?.from === id && r.lastState.playing);
+    // Only one device plays at a time in a room (one music server + account): a device that starts playing
+    // becomes the room's active one and the previously active device there is told to pause.
+    if (playing && r.activeId && r.activeId !== id) {
+      clearFollowers(roomId);
+      const old = devices.get(r.activeId);
       if (old) send(old.ws, { t: 'command', from: 'hub', action: 'pause', args: null });
     }
-    if (playing) activeId = id;
+    if (playing) r.activeId = id;
+    if (started) lastStartedRoom = roomId;
     // Idle devices must not overwrite the "now playing" state of the active one.
-    if (playing || id === activeId || !activeId) {
-      lastState = { ...state, from: id, ts: Date.now() };
+    if (playing || id === r.activeId || !r.activeId) {
+      r.lastState = { ...state, from: id, ts: Date.now() };
       // Only the playing device moving on drops the cover. An idle device that fills in while nothing
       // plays (the phone lost its connection for a moment) must not: the phone comes back on the same
       // track and does not upload it again.
-      if (cover && cover.trackId !== lastState.trackId && (playing || id === activeId)) cover = null;
-      broadcast({ t: 'state', state: lastState }, id);
+      if (r.cover && r.cover.trackId !== r.lastState.trackId && (playing || id === r.activeId)) r.cover = null;
+      sendRoomState(roomId, id);
     }
     announceDevices();
+    if (playing) supersedeTransfer(id);
     events.emit('change', 'state');
+  }
+
+  /**
+   * Play was pressed on a third device of the same room while a switch there still waits for the old device
+   * to yield: the newest Play wins. The switch is cancelled, so the target does not start on top of it, and
+   * the old device stays paused. Runs after the new device is announced as active, so the requester can name it.
+   */
+  function supersedeTransfer(id: string) {
+    if (!pending || id === pending.to || id === pending.prevId) return;
+    if (roomOfDevice.get(id) === roomOfDevice.get(pending.to)) pending.abort('started_elsewhere', false);
   }
 
   /** A player's queue changed: keep it and pass it on (remotes show the active device's queue). */
@@ -297,9 +406,17 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     events.emit('change', 'queue');
     return true;
   }
-  const activeDeviceId = () => (activeId && devices.has(activeId) ? activeId : null);
-  /** A connected player, for requests any player can answer: the active one first. */
-  const anyPlayer = () => activeDeviceId() ?? [...devices].find(([, d]) => d.kind !== 'web')?.[0] ?? null;
+  /** The active device of a room (the default room when none is named). */
+  const activeDeviceId = (roomId = defaultRoom()) => {
+    const a = roomId ? roomStates.get(roomId)?.activeId : null;
+    return a && devices.has(a) ? a : null;
+  };
+  /** A connected player, for requests any player can answer: the room's active one first, then one of the room. */
+  const anyPlayer = (roomId = defaultRoom()) =>
+    activeDeviceId(roomId) ??
+    rooms.find((r) => r.id === roomId)?.members.find((m) => devices.has(m)) ??
+    [...devices].find(([, d]) => d.kind !== 'web')?.[0] ??
+    null;
   /** The music server + account hashes a device reported (empty = unknown). */
   const serverKeys = (id: string): string[] => devices.get(id)?.server ?? [];
   const isPlayer = (id: string) => (devices.get(id)?.kind ?? 'web') !== 'web';
@@ -317,53 +434,60 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   }
 
   function castEnded(id: string) {
-    if (!devices.get(id)?.castFrom || activeId !== id) return;
-    if (lastState?.from === id) {
-      lastState = { ...lastState, playing: false, ts: Date.now() };
-      broadcast({ t: 'state', state: lastState });
+    const roomId = roomOfDevice.get(id);
+    const r = roomState(roomId);
+    if (!devices.get(id)?.castFrom || !roomId || r.activeId !== id) return;
+    if (r.lastState?.from === id) {
+      r.lastState = { ...r.lastState, playing: false, ts: Date.now() };
+      sendRoomState(roomId);
     }
-    activeId = null;
-    clearFollowers();
+    r.activeId = null;
+    clearFollowers(roomId);
     announceDevices();
   }
 
-  function clearFollowers() {
-    for (const id of followers) removeFollower(id);
+  /** The players that play along in a room. */
+  const followersIn = (roomId: string | undefined) => [...followers].filter((f) => roomOfDevice.get(f) === roomId);
+  function clearFollowers(roomId: string | undefined) {
+    for (const id of followersIn(roomId)) removeFollower(id);
   }
 
   function selectOutput(id: string, enabled: boolean, by: string) {
     if (!isPlayer(id) || pending) return;
-    if (!activeId && enabled) return void transfer(id, by);
-    if (!activeId) return;
-    if (id === activeId && !enabled) {
-      const next = followers.values().next().value;
+    const roomId = roomOfDevice.get(id);
+    const r = roomState(roomId);
+    if (!r.activeId && enabled) return void transfer(id, by);
+    if (!roomId || !r.activeId) return;
+    if (id === r.activeId && !enabled) {
+      const next = followersIn(roomId)[0];
       if (next) {
         followers.delete(next);
         notify(next, { t: 'group-promote' });
-        activeId = next;
-        if (lastState) lastState = { ...lastState, from: next };
+        r.activeId = next;
+        if (r.lastState) r.lastState = { ...r.lastState, from: next };
       } else {
-        activeId = null;
-        if (lastState) lastState = { ...lastState, playing: false, ts: Date.now() };
+        r.activeId = null;
+        if (r.lastState) r.lastState = { ...r.lastState, playing: false, ts: Date.now() };
       }
       command(id, 'pause', null, by);
-    } else if (enabled && id !== activeId && capable.has(id) && capable.has(activeId) && compatible(activeId, id)) {
+    } else if (enabled && id !== r.activeId && capable.has(id) && capable.has(r.activeId) && compatible(r.activeId, id)) {
       // Only a group-capable player leads a group: a Cast receiver or TV app plays on its own.
       followers.add(id);
     } else if (!enabled && followers.has(id)) {
       removeFollower(id);
     }
     announceDevices();
-    if (lastState) {
+    if (r.lastState) {
       const now = Date.now();
-      const elapsed = lastState.playing ? (now - lastState.ts) / 1000 : 0;
-      lastState = { ...lastState, ts: now, positionSec: (lastState.positionSec ?? 0) + elapsed };
-      broadcast({ t: 'state', state: lastState }, activeId ?? undefined);
+      const elapsed = r.lastState.playing ? (now - r.lastState.ts) / 1000 : 0;
+      r.lastState = { ...r.lastState, ts: now, positionSec: (r.lastState.positionSec ?? 0) + elapsed };
+      sendRoomState(roomId, r.activeId ?? undefined);
     }
   }
 
   function command(toId: string, action: unknown, args: unknown, fromId: string) {
-    const target = followers.has(toId) && activeId ? activeId : toId;
+    const lead = activeOf(toId);
+    const target = followers.has(toId) && lead ? lead : toId;
     const t = devices.get(target);
     if (!t || typeof action !== 'string' || action.length > 40) return false;
     if (action === 'volume' && volumeLocked(t)) return false;
@@ -374,6 +498,9 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   /**
    * Move playback to `toId`.
    *
+   * - Playback moves within the target's room (one music server + account): the room's active device
+   *   hands over. If that room has none, the device that started playing last in another room does
+   *   (not for click-to-play), which only works when both use the same music server.
    * - Both ends must use the same music server + account, because the queue travels through that
    *   server (refused with `server_mismatch` otherwise).
    * - If another device is playing it is asked to pause and SAVE its queue position ("yield"), and
@@ -386,27 +513,33 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   function transfer(toId: string, byId: string, fresh = false): { ok?: true; error?: string } {
     const target = devices.get(toId);
     if (!target || target.kind === 'web') return { error: 'device_cannot_play' }; // web remotes can't play audio
-    // Whose queue is being moved: the requester's own (click-to-play) or the playing device's.
-    const sourceId = fresh ? byId : (activeId && devices.has(activeId) ? activeId : null);
+    const roomId = roomOfDevice.get(toId);
+    const here = activeDeviceId(roomId ?? null);
+    // Who plays now and hands over, and whose queue is being moved: the requester's own (click-to-play) or the playing device's.
+    const playingId = here ?? (fresh ? null : playingElsewhere(roomId));
+    const sourceId = fresh ? byId : playingId;
     if (sourceId && sourceId !== toId && devices.has(sourceId) && !compatible(sourceId, toId)) {
       return { error: 'server_mismatch' };
     }
-    if (!fresh && !pending && activeId === toId) {
-      clearFollowers();
+    if (!fresh && !pending && here === toId) {
+      clearFollowers(roomId);
       announceDevices();
       return { ok: true };
     }
-    clearFollowers();
+    clearFollowers(roomId);
     if (pending) clearTimeout(pending.timer);
-    const prevId = activeId && activeId !== toId && devices.has(activeId) ? activeId : null;
-    const wasPlaying = !!(prevId && lastState?.from === prevId && lastState.playing);
+    const prevId = playingId && playingId !== toId ? playingId : null;
+    // The playback that moves: the old device's room, else the target's own.
+    const moving = () => (prevId ? roomStateOf(prevId) : roomStateOf(toId)).lastState;
+    const before = moving();
+    const wasPlaying = !!(prevId && before?.from === prevId && before.playing);
 
-    const abort = (reason: string) => {
+    const abort = (reason: string, resume = true) => {
       const p = pending;
       if (p?.to !== toId) return;
       clearTimeout(p.timer);
       pending = null;
-      if (wasPlaying && prevId) command(prevId, 'play', null, 'hub'); // carry on where it was
+      if (resume && wasPlaying && prevId) command(prevId, 'play', null, 'hub'); // carry on where it was
       notify(byId, { t: 'transfer-failed', to: toId, reason });
     };
     const finish = () => {
@@ -416,11 +549,13 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       pending = null;
       const t = devices.get(toId);
       if (!t) return;
-      activeId = t.castFrom ? null : toId;
+      const state = moving();
+      roomStateOf(toId).activeId = t.castFrom ? null : toId;
+      if (!t.castFrom) lastStartedRoom = roomOfDevice.get(toId) ?? lastStartedRoom;
       lastTakeover = { to: toId, by: byId };
       send(t.ws, {
-        t: 'takeover', from: byId, state: lastState, fresh,
-        ageMs: lastState ? Date.now() - lastState.ts : 0,
+        t: 'takeover', from: byId, state, fresh,
+        ageMs: state ? Date.now() - state.ts : 0,
         server: (sourceId && devices.get(sourceId)?.server) ?? [], // lets the target double-check
       });
       announceDevices();
@@ -438,6 +573,16 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     return { ok: true };
   }
 
+  /** The device that plays in another room than `roomId` (the room that started last first), for a switch into an idle room. */
+  function playingElsewhere(roomId: string | undefined): string | null {
+    const others = [lastStartedRoom, ...rooms.map((r) => r.id)].filter((id): id is string => !!id && id !== roomId);
+    for (const id of others) {
+      const s = roomStates.get(id);
+      if (s?.activeId && devices.has(s.activeId) && s.lastState?.playing) return s.activeId;
+    }
+    return lastStartedRoom && lastStartedRoom !== roomId ? activeDeviceId(lastStartedRoom) : null;
+  }
+
   /** The playing device answered the yield: `ok: false` means its queue could NOT be saved. */
   const yielded = (id: string, ok = true, reason?: string) => {
     if (!pending || pending.prevId !== id) return;
@@ -451,7 +596,8 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (last?.to !== id) return;
     const { by } = last;
     lastTakeover = null;
-    if (activeId === id) activeId = null;
+    const r = roomStateOf(id);
+    if (r.activeId === id) r.activeId = null;
     announceDevices();
     notify(by, { t: 'transfer-failed', to: id, reason: typeof reason === 'string' ? reason.slice(0, 40) : 'takeover_failed' });
   }
@@ -493,18 +639,29 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (!msg || typeof msg !== 'object') return false;
     const { trackId, mime, data } = msg as Json;
     if (typeof trackId !== 'string' || typeof mime !== 'string' || typeof data !== 'string') return false;
-    if (!lastState || lastState.from !== id || trackId !== lastState.trackId) return false;
+    const r = roomStateOf(id);
+    if (!r.lastState || r.lastState.from !== id || trackId !== r.lastState.trackId) return false;
     const check = COVER_TYPES.get(mime);
     if (!check || data.length > COVER_MAX_BYTES * 1.4) return false;
     const buf = Buffer.from(data, 'base64');
     if (buf.length < 16 || buf.length > COVER_MAX_BYTES || !check(buf)) return false;
-    cover = { trackId, mime, buf, etag: crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) };
+    r.cover = { trackId, mime, buf, etag: crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) };
     events.emit('change', 'cover');
     return true;
   }
-  const getCover = (trackId: string) => (cover && (!trackId || trackId === cover.trackId) ? cover : null);
-  /** The current track and its cover art id, for fetching the cover when none was uploaded. */
-  const nowPlaying = () => (lastState?.trackId ? { trackId: lastState.trackId, coverArt: lastState.coverArt } : null);
+  /** The room that plays `trackId` (the default room's state when no track is named). */
+  const roomOfTrack = (trackId: string): string | null =>
+    !trackId ? defaultRoom() : (rooms.find((r) => roomStates.get(r.id)?.lastState?.trackId === trackId)?.id ?? null);
+  const getCover = (trackId: string) => {
+    const cover = roomState(roomOfTrack(trackId) ?? undefined).cover;
+    return cover && (!trackId || trackId === cover.trackId) ? cover : null;
+  };
+  /** The current track of the room that plays `trackId` (or of the default room), for fetching the cover when none was uploaded. */
+  const nowPlaying = (trackId = '') => {
+    const room = roomOfTrack(trackId);
+    const s = room ? roomStates.get(room)?.lastState : null;
+    return room && s?.trackId ? { trackId: s.trackId, coverArt: s.coverArt, room } : null;
+  };
 
   // ---- REST-facing helpers ----
   /** Where a device's playback is right now, from the state it last reported. */
@@ -515,12 +672,16 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     return Math.max(0, pos);
   }
 
-  function snapshot(publicUrl = '') {
-    const s = lastState;
+  /** The REST state of a room (the default room when none is named). */
+  function snapshot(publicUrl = '', roomId = defaultRoom()) {
+    const { lastState: s, cover } = roomState(roomId ?? undefined);
+    const activeId = activeDeviceId(roomId);
     const act = activeId && devices.get(activeId);
-    const pos = positionOf(lastState);
+    const pos = positionOf(s);
     return {
       server_time: new Date().toISOString(),
+      room: roomId,
+      rooms: roomList(),
       active_device: act ? { id: activeId, name: act.name, kind: act.kind } : null,
       playing: !!(act && s?.playing),
       track: s?.trackId
@@ -582,7 +743,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
    */
   function apiCommand(action: string, args: unknown, deviceRef?: string): ApiResult {
     if (!ACTIONS.has(action)) return { status: 400, error: 'unknown_action' };
-    let toId = activeId;
+    let toId = activeDeviceId();
     if (deviceRef) {
       const r = resolveDevice(deviceRef);
       if (r.error !== undefined) return deviceError(r);
@@ -648,11 +809,18 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     return { status: 200, ok: true, target: { id: toId, name: devices.get(toId)?.name } };
   }
 
+  // ---- update notice (docs/PROTOCOL.md, "Update notice"): found by updateCheck.ts, shown by web remotes ----
+  let update: UpdateInfo | null = null;
+  function setUpdate(info: UpdateInfo) {
+    update = info;
+    for (const d of devices.values()) if (d.kind === 'web') send(d.ws, { t: 'update', ...info });
+  }
+
   return {
-    events, CATALOG, deviceList, broadcast, send,
+    events, CATALOG, deviceList, broadcast, send, setUpdate,
     castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover, nowPlaying,
-    snapshot, apiCommand, apiTransfer, resolveDevice,
+    snapshot, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,
     relaySettings: (cat: string, value: unknown, fromId: string) => broadcast({ t: 'settings', category: cat, value }, fromId),
     get sharedSettings() { return sharedSettings; },
     get syncConfig() { return syncConfig; },

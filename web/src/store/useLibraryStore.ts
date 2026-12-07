@@ -7,6 +7,7 @@ import { indexedItems } from '../library/indexedItems.ts';
 import { isTabRequest } from '../library/isTabRequest.ts';
 import { letterRank } from '../library/letterRank.ts';
 import { letterSections } from '../library/letterSections.ts';
+import { libraryPlayer } from '../library/libraryPlayerOf.ts';
 import type { LibraryView } from '../library/libraryView.ts';
 import { mergePage } from '../library/mergePage.ts';
 import { pageCount } from '../library/pageCount.ts';
@@ -50,11 +51,8 @@ const savedTab = storage.get(STORAGE.libTab) as LibraryTab | null;
 const savedSort = storage.get(STORAGE.albumSort) as RemoteAlbumSort | null;
 let requestSeq = 0;
 
-/** The player that answers lookups and plays what is picked: the active one, else the first. */
-export const libraryPlayerId = (): string | undefined => {
-  const { devices } = useHubStore.getState();
-  return (devices.find((d) => d.active) ?? devices[0])?.id;
-};
+/** The player that answers lookups and plays what is picked: one of the shown room (see libraryPlayer). */
+export const libraryPlayerId = (): string | undefined => libraryPlayer(useHubStore.getState());
 
 /** Plays, plays next or queues an album, playlist or song on the library's player. */
 export function playItem(kind: PlayItemKind, id: string, mode: PlayItemMode, index?: number): void {

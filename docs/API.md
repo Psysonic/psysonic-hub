@@ -16,15 +16,22 @@ Send `Authorization: Bearer <token>`.
 
 The device token itself is read and regenerated at `/settings/token` (`GET`, and `POST` to regenerate), for the web page's Settings. It accepts the web login session or the device token, never the API tokens; regenerating disconnects every device signed in with the old token, and answers `409 token_from_env` when `HUB_TOKEN` sets it.
 
+The web password is shown and changed at `/settings/password`, also for the web page's Settings and never with the API tokens. `GET` says who signs in and where the password comes from. `POST {current, next}` changes it; only the signed-in page may do that, and a wrong `current` counts towards the lockout. It answers `403 wrong_password`, `400 password_too_short` (12+ characters), `password_too_long`, `password_too_common` or `password_same_as_token`, and `409 no_data_dir` without a data dir. Every other login session ends. Without a password (token mode) the device token may `POST {user, next}` once to set the first one.
+
 Errors are JSON: `{"error": "<code>"}` with the usual status (400, 401, 403, 404, 409, 413, 429).
 
 ## Read
 
-### `GET /api/state`
+### `GET /api/state[?room=<id>]`
 
 ```json
 {
   "server_time": "2026-10-23T18:04:11.482Z",
+  "room": "r-5a80d5bd7179",
+  "rooms": [
+    { "id": "r-5a80d5bd7179", "name": "Server A", "active": "desk-1a2b" },
+    { "id": "r-0d955ec0cd18", "active": null }
+  ],
   "active_device": { "id": "desk-1a2b", "name": "Psysonic Desktop", "kind": "desktop" },
   "playing": true,
   "track": {
@@ -42,11 +49,13 @@ Errors are JSON: `{"error": "<code>"}` with the usual status (400, 401, 403, 404
   "shuffle": false,
   "repeat": "off",
   "devices": [
-    { "id": "desk-1a2b", "name": "Psysonic Desktop", "kind": "desktop", "active": true },
-    { "id": "lap-9z8y", "name": "Psysonic laptop", "kind": "desktop", "active": false }
+    { "id": "desk-1a2b", "name": "Psysonic Desktop", "kind": "desktop", "active": true, "room": "r-5a80d5bd7179" },
+    { "id": "lap-9z8y", "name": "Psysonic laptop", "kind": "desktop", "active": false, "room": "r-0d955ec0cd18" }
   ]
 }
 ```
+
+Each music server + account is a room with its own playback ([Rooms](PROTOCOL.md#rooms)). The state is that of one room: `room` names it, `rooms` lists them all with each room's active device, and `active` in `devices` marks the active device of each device's room. Without `room` the answer is about the default room, where playback started last; `?room=<id>` asks for another one (`404 unknown_room` if there is none). `active_device`, `playing`, `track` and the position all belong to that room.
 
 `position_sec` is already advanced to the moment of the request while playing. `cover_url` is `null` when the track has neither an uploaded cover nor a cover art id. Without `HUB_PUBLIC_URL` the URL is relative (`/api/cover?...`).
 
@@ -54,9 +63,9 @@ Errors are JSON: `{"error": "<code>"}` with the usual status (400, 401, 403, 404
 
 `{ "devices": [ ... ] }` — the players (web remotes are not listed).
 
-### `GET /api/art?id=<coverArt>[&size=<px>]`
+### `GET /api/art?id=<coverArt>[&size=<px>][&room=<id>]`
 
-Library artwork for a cover art id from a `browse-result`, as used by the web page. The hub has no music-server access, so a connected player fetches it; the hub keeps recent images in memory (48 MB). `size` is rounded up to 96, 160, 300 or 600. `404` when no player is connected or there is no artwork.
+Library artwork for a cover art id from a `browse-result`, as used by the web page. The hub has no music-server access, so a connected player fetches it: one of `room`, else one of the default room; the hub keeps recent images in memory (48 MB). `size` is rounded up to 96, 160, 300 or 600. `404` when no player is connected or there is no artwork.
 
 ### `GET /api/cover[?track=<id>]`
 
@@ -71,11 +80,13 @@ event: state
 data: { ...same JSON as /api/state... }
 ```
 
+The stream follows the default room.
+
 Position is not streamed continuously: extrapolate from `position_sec` and `server_time` while `playing` is true. A comment line (`: ping`) is sent every 20 seconds.
 
 ## Control (needs `API_TOKEN`)
 
-All bodies are JSON. By default a command goes to the active device; add `"device": "<id or name>"` to target another player. A name may be partial and any case: `"laptop"` finds "Psysonic laptop". If a partial name fits several players the answer is `409 ambiguous_device` with a `matches` list; if it fits none, `404 unknown_device`. If nothing is active the answer is `409 no_active_device`.
+All bodies are JSON. By default a command goes to the active device of the default room (see `GET /api/state`); add `"device": "<id or name>"` to target another player. A name may be partial and any case: `"laptop"` finds "Psysonic laptop". If a partial name fits several players the answer is `409 ambiguous_device` with a `matches` list; if it fits none, `404 unknown_device`. If nothing is active the answer is `409 no_active_device`.
 
 | Request | Body |
 |---|---|

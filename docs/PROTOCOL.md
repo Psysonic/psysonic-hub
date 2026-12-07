@@ -14,21 +14,22 @@ The first message must be `hello` within 5 seconds:
 - Google Cast receivers: a phone announces each receiver it can cast to as a device of its own (its own connection and `deviceId`, `kind: "phone"`), with `castFrom` (the phone's name, up to 60 characters) and `castId`. Such a device is never group-capable and becomes the active one only once it reports playing. When the phone stops casting it sends `cast-ended`.
 - `castId`: the first 32 hex digits (lowercase) of the SHA-256 of the receiver's Cast device ID (`CastDevice.getDeviceId()` on Android, the ID Google Cast itself uses to tell whether two receivers are the same device). Every phone sends the same value for the same receiver; it does not change with the receiver's address or name, and the hub never sees the ID itself. The hub lists a receiver once even when several phones announce it: the copy that plays, else the one announced first; the others step in when it leaves. Test value: device ID `0123456789abcdef0123456789abcdef` → `3eb1bd439947eb762998e566ccc2e099`. Other values are ignored.
 - `server` (optional): up to 4 server keys that identify the music server + account this device uses, one for the main and one for the alternate address (see [Server keys](#server-keys)). The hub never sees the address, only compares keys. Devices without it count as compatible.
+- `serverName` (optional): the name the user gave this music server in the app, as it is shown there (up to 40 characters; longer ones are cut, control characters dropped). Never the address or the user name. The hub shows it as the name of the device's [room](#rooms).
 
-The hub answers with `welcome`: `{ t, v, you, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`, plus `follower`, `groupCapable`, `castFrom` and `fixedVolume` when they apply. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
+The hub answers with `welcome`: `{ t, v, you, room, rooms, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `room` is the device's own room (for a web remote the [default room](#rooms), `null` while no player is connected), `rooms` the list described under [Rooms](#rooms), and `state` the latest state of the device's room (for a web remote: of the [default room](#rooms)). A web remote also gets `states`, the latest state of every room by room id, and `update` when a newer hub version exists (see [Update notice](#update-notice)). `queues` maps device ids to the latest queue window each player reported. Each entry of `devices` is `{ id, name, kind, active, server }`, plus `room` (players), `follower`, `groupCapable`, `castFrom` and `fixedVolume` when they apply. `active` marks the active device of the device's room, so there is one per room. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
 
 ## Device messages (players)
 
 | Message | Meaning |
 |---|---|
-| `state` `{ state: { trackId, title, artist, album, albumId, artistId, coverArt, durationSec, positionSec, playing, volume, shuffle, repeat } }` | Playback state. Sent on changes plus a slow heartbeat. Idle devices do not overwrite the active device's state. |
+| `state` `{ state: { trackId, title, artist, album, albumId, artistId, coverArt, durationSec, positionSec, playing, volume, shuffle, repeat } }` | Playback state. Sent on changes plus a slow heartbeat. Idle devices do not overwrite the active device's state. A device that reports `playing: true` becomes the active device of its room (see [Rooms](#rooms)). |
 | `cover` `{ trackId, mime, data }` | The current cover (`image/jpeg|png|webp`, base64, up to 1 MB). Only accepted from the device that reported that track. |
 | `queue` `{ queue: { index, offset, total, tracks } }` | A window of this device's queue. `tracks` (up to 300, each `{ id, title, artist, album, albumId, artistId, coverArt, durationSec }`) start at absolute position `offset`; `index` is the current track's absolute position, `total` the queue length. Sent on connect and when the queue or the current track changes. Relayed to the others as `queue` `{ from, queue }`. |
 | `browse-result` `{ rid, result }` or `{ rid, error }` | Answer to `browse`. `result` holds an optional `item` (the album, artist or playlist itself) and lists `albums`, `artists`, `songs`, `playlists`, plus `more: true` when another page exists. Only accepted from the device that was asked, once. |
 | `art` `{ rid, mime, data }` | Answer to `art-request`: the image (`image/jpeg|png|webp`, base64, up to 256 KB), or no `data` when there is none. |
 | `yielded` `{ to, ok, reason? }` | Answer to `yield`. `ok: true` = "I paused and my queue is saved". `ok: false` = the save failed (`reason`, e.g. `queue_save_failed`, `queue_sync_disabled`); the transfer is cancelled. Omitting `ok` counts as true (older apps). |
 | `takeover-failed` `{ reason }` | The device was handed playback but could not load the queue. |
-| `server` `{ server }` | The user switched music server or account on this device. |
+| `server` `{ server, serverName? }` | The user switched music server or account on this device, or renamed the server. The device may move to another room. |
 | `queue-changed` | The shared queue changed (already saved to the music server). Relayed to the others. |
 | `settings` `{ category, value, init? }` | A settings category changed. `init: true` only fills an empty slot. |
 | `cast-ended` | A Cast receiver device: the phone stopped casting. If it was playing, playback is marked stopped and no device is active. |
@@ -53,9 +54,9 @@ Queue and library commands (players that support them; others ignore them):
 
 ## Messages from the hub
 
-`devices`, `state`, `queue` `{ from, queue }`, `browse` `{ rid, from, req }` (to players), `browse-result` (to the requester), `art-request` `{ rid, coverArt, size }` (to a player, for `GET /api/art`), `command` (`from` is a device id or `api`/`hub`), `yield` `{ to }`, `takeover` `{ from, state, ageMs, fresh, server }`, `queue-changed` (only sent to devices on the same music server + account), `settings` `{ category, value }`, `sync-config` `{ config }`, `transfer-failed` `{ to, reason }`, `pong`.
+`devices` `{ devices, rooms }`, `state` `{ state, room }` (players get the states of their own room, web remotes those of every room), `queue` `{ from, queue }`, `browse` `{ rid, from, req }` (to players), `browse-result` (to the requester), `art-request` `{ rid, coverArt, size }` (to a player, for `GET /api/art`), `command` (`from` is a device id or `api`/`hub`), `yield` `{ to }`, `takeover` `{ from, state, ageMs, fresh, server }`, `queue-changed` (only sent to devices on the same music server + account), `settings` `{ category, value }`, `sync-config` `{ config }`, `transfer-failed` `{ to, reason }`, `update` `{ version, current, url }` (to web remotes, see [Update notice](#update-notice)), `pong`.
 
-`transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again.
+`transfer-failed` reasons: `server_mismatch`, `device_cannot_play`, `queue_save_failed`, `queue_sync_disabled`, `queue_unavailable`, `started_elsewhere`. When a handoff is cancelled after the playing device already paused, the hub tells it to play again (not with `started_elsewhere`: then another device plays).
 
 ## Handoff
 
@@ -68,6 +69,41 @@ A failed save (`ok: false`) cancels the transfer instead of letting the target l
 No answer within `HUB_YIELD_TIMEOUT_MS` (default 10 s) is not a failure: the hub sends the playing device `command` `pause` (`from: "hub"`) and the target `takeover` with the last state the hub has, so the switch still happens. The target then loads the queue last saved on the music server, which can be older. A `yielded` that arrives later is ignored. Every player must therefore follow a `pause` command from the hub, and should answer `yield` so its current queue is saved. Fixed test case: `test/handoff.test.ts`, "a playing device that never answers the yield".
 
 If the playing device disconnects mid-handoff there is nothing left to wait for and the takeover proceeds.
+
+Play pressed on the device itself works like this: a device that reports `state` with `playing: true` becomes the active one of its [room](#rooms), and the device that played before in that room gets `command` `pause` (`from: "hub"`). If that happens on a third device of the same room while a handoff there still waits for `yielded`, the newest Play wins: the handoff is cancelled, the target gets no `takeover`, the old device stays paused, and the requester gets `transfer-failed` with `started_elsewhere`. Fixed test cases: `test/handoff.test.ts`, "Play pressed on a device itself".
+
+## Rooms
+
+A room is one music server + account: every player whose server keys overlap with another's, directly or through further players, is in the same room. The main and the alternate address of a server therefore end up in one room as soon as one device knows both. Each room plays on its own: it has its own active device and its own state, and Play on one server never pauses another.
+
+- **Room id**: `r-` followed by the first 12 hex characters of the smallest server key in the room (compared as text). Players that send no server keys share the room `r-none`. With the hub's server check switched off (`HUB_SERVER_CHECK=off`) all players form one room. Treat the id as opaque: it can change when a device with a further address joins or leaves; the latest `devices` message is always right.
+- **`rooms`** (in `welcome` and `devices`): `[{ id, name?, n?, active }]`, one entry per room with at least one listed player, ordered by the room's earliest connected player. `active` is the id of the room's active device or `null`.
+- **`name`**: the `serverName` of the room's earliest connected player that sent one. Missing when none did. Apps show it exactly as given; without one they show their own word for "Music server". The hub never sends the address or the user name.
+- **`n`**: set when two or more listed rooms carry the same name (compared without case and surrounding spaces; rooms without a name count as one name). They are numbered 1, 2, … in `rooms` order, and apps show the number after the name: "Music server (1)", "Music server (2)". Two accounts on one server are told apart this way without showing who they are.
+- **Per room**: the active device, the playback state, the uploaded cover, groups (only players of one room play along). A `state` with `playing: true` makes its player the room's active device and pauses only the room's previous active device. Shared settings stay the same for the whole hub.
+- **`transfer`**: the active device of the target's room hands over. If that room has no active device, the device that played last in another room does, which is refused with `server_mismatch` unless the two share the music server.
+- **Web remotes** have no server: they get every room's `state` and choose which room they show. The **default room** is the room of the device that started playing last, else the first in `rooms`.
+
+Test value (the token of the [server key test vector](#server-keys), `0123456789abcdef0123456789abcdef0123456789abcdef`; checked by `test/rooms.test.ts`). The players connect in this order:
+
+| Player | Address · user | `serverName` | Server keys | Room |
+|---|---|---|---|---|
+| PC | `https://Music.Example.com:4533/navidrome/` · ` Alice `, alternate `http://192.0.2.20:4533/navidrome` | `Server A` | `aeb898a40daab0329dcebcc2a3d0fbb27614e59b05750dc805232be20a5ae3d7`, `5a80d5bd71793e7a0d977d019065172649b89ce32e04b04bd5beb53168af2e23` | `r-5a80d5bd7179` |
+| TV | `http://192.0.2.20:4533/navidrome` · `alice` | none | `5a80d5bd71793e7a0d977d019065172649b89ce32e04b04bd5beb53168af2e23` | `r-5a80d5bd7179` |
+| Phone | `https://other.example.com/` · `alice` | none | `0d955ec0cd18f7035645594292895177c061d8cf8614ed1ee2bc698f7071d426` | `r-0d955ec0cd18` |
+
+`rooms` is then `[{ "id": "r-5a80d5bd7179", "name": "Server A", "active": null }, { "id": "r-0d955ec0cd18", "active": null }]`: the apps show "Server A" and "Music server". If the phone sends `serverName: "Server A"` too, both rooms get the name and `n` 1 and 2: "Server A (1)", "Server A (2)". The PC and the phone can play at the same time; Play on the TV pauses the PC.
+
+## Update notice
+
+The hub looks up the newest released version of itself on GitHub (`GET https://api.github.com/repos/Psysonic/psysonic-hub/releases/latest`, which leaves out release candidates and drafts) about a minute after it starts and then once a day. It never updates itself.
+
+- When that version is higher than the hub's own, web remotes get `update` `{ version, current, url }`: `version` is the new version (`"0.5.0"`), `current` the hub's own, `url` the release notes on GitHub. It comes in `welcome` and, when the hub finds it while the page is open, as an `update` message. Players do not get it.
+- Versions compare as `MAJOR.MINOR.PATCH` (`0.10.0` is higher than `0.9.9`). A hub that runs a release candidate counts the final version of it as newer (`0.5.0` over `0.5.0-rc.2`).
+- No answer, an error or a version that is not higher: no `update`, and the next look the following day. The notice stays until the hub runs the new version; it cannot be dismissed, because the hub and the apps work best on the same version.
+- `HUB_UPDATE_CHECK=off` switches the lookup off: the hub then makes no request to GitHub at all. `GET /health` never says whether an update exists.
+
+Fixed test cases: `test/update-check.test.ts`.
 
 ## Server keys
 

@@ -17,6 +17,7 @@ export interface Config {
   allowedOrigins: string[];
   corsOrigins: string[];
   serverCheck: boolean;
+  updateCheck: boolean;
   yieldTimeoutMs: number;
   maxConnections: number;
   maxConnectionsPerIp: number;
@@ -74,6 +75,7 @@ export function loadConfig(env: Env = process.env): { cfg: Config; errors: strin
     allowedOrigins: list(env.HUB_ALLOWED_ORIGINS), // extra browser origins allowed to open the WebSocket
     corsOrigins: list(env.HUB_CORS_ORIGINS), // browser origins allowed to call /api cross-origin
     serverCheck: env.HUB_SERVER_CHECK !== 'off', // refuse handoffs between different music servers/accounts
+    updateCheck: env.HUB_UPDATE_CHECK !== 'off', // look up new hub versions on GitHub once a day (docs/PROTOCOL.md)
     yieldTimeoutMs: whole(env, 'HUB_YIELD_TIMEOUT_MS', 10000, 100, 120000, errors), // how long a playing device may take to save its queue
     maxConnections: whole(env, 'HUB_MAX_CONNECTIONS', 64, 1, 100000, errors),
     maxConnectionsPerIp: whole(env, 'HUB_MAX_CONNECTIONS_PER_IP', 16, 1, 10000, errors),
@@ -99,8 +101,9 @@ export function loadConfig(env: Env = process.env): { cfg: Config; errors: strin
   }
 
   // Not fatal, but worth saying out loud: guessable secrets are the most likely way in.
+  // (The web password is checked where it is loaded, since one set in the web page can replace HUB_PASSWORD.)
   const warnings: string[] = [];
-  for (const [name, value] of ([['HUB_TOKEN', cfg.token], ['HUB_PASSWORD', cfg.password], ['API_TOKEN', cfg.apiToken], ['API_TOKEN_READONLY', cfg.apiTokenReadonly]] as [string, string][])) {
+  for (const [name, value] of ([['HUB_TOKEN', cfg.token], ['API_TOKEN', cfg.apiToken], ['API_TOKEN_READONLY', cfg.apiTokenReadonly]] as [string, string][])) {
     if (looksWeak(value)) warnings.push(`${name} looks guessable. Generate one with: openssl rand -hex 24`);
   }
   if (cfg.trustProxy) {

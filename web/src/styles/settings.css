@@ -78,6 +78,34 @@ svg.qr {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 14px;
 }
+/* a command shown in full: it wraps at spaces on narrow screens instead of being cut off.
+   The command keeps room for its longest part (--longest, set by CopyCommand); without that room
+   beside Copy, Copy moves below it. */
+.copy-command .copy-row {
+  flex-wrap: wrap;
+}
+.copy-command-label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+.copy-command code {
+  flex: 1 1 calc(var(--longest, 20ch) + 2 * 12px + 2px); /* text + padding + border */
+  min-width: 0;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.copy-command-part {
+  display: inline-block; /* moves to the next line as a whole; wraps inside only when it alone is too wide */
+}
 .icon-label {
   display: inline-flex;
   align-items: center;
@@ -146,7 +174,8 @@ svg.qr {
   font-size: 17px;
   font-weight: 700;
 }
-.qc-done {
+.qc-done,
+.pw-done {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -154,13 +183,122 @@ svg.qr {
   font-size: 15px;
   font-weight: 700;
 }
-.qc-done svg {
+.qc-done svg,
+.pw-done svg {
   flex: none;
   width: 26px;
   height: 26px;
   color: var(--ok);
 }
 .qc-question:focus,
-.qc-done:focus {
+.qc-done:focus,
+.pw-done:focus {
   outline: none;
+}
+
+/* web sign-in: who signs in, and changing the password */
+.pw-done {
+  margin: 10px 0 4px;
+}
+.pw-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 12px;
+  font-size: 14px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.pw-warn svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--warn);
+}
+.pw-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.pw-facts dt {
+  color: var(--muted);
+}
+.pw-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pw-form {
+  margin-top: 4px;
+}
+/* the hidden user name for password managers: the general input rule must not make it page-wide */
+.pw-form input.sr-only {
+  width: 1px;
+  padding: 0;
+  border: 0;
+}
+.pw-form > .sub:first-child {
+  margin: 10px 0 0;
+}
+.pw-field {
+  margin-top: 14px;
+}
+.pw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.btn.small {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.pw-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  margin-top: 10px;
+}
+.pw-bars {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+.pw-bars i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.pw-meter.s1 .pw-bars i:first-child {
+  background: var(--danger);
+}
+.pw-meter.s2 .pw-bars i:nth-child(-n + 2) {
+  background: var(--warn);
+}
+.pw-meter.s3 .pw-bars i:nth-child(-n + 3),
+.pw-meter.s4 .pw-bars i {
+  background: var(--ok);
+}
+.pw-level {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.pw-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pw-hint.bad {
+  color: var(--danger);
+}
+.pw-field input[aria-invalid='true'],
+#pwUser[aria-invalid='true'] {
+  border-color: var(--danger);
 }

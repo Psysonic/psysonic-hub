@@ -4,6 +4,28 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+### Added
+
+- Change the web password in the web page under Settings, without editing `.env` or restarting. The page suggests a strong password on request, shows how strong yours is and warns when the current one is easy to guess. You stay signed in, other browsers are signed out, and the Psysonic apps are not affected.
+- No password in `.env` needed: sign in once with the device token and set a user name and password under Settings.
+- Forgot the password? The sign-in page explains the way back in: a new `HUB_PASSWORD` in `.env` replaces the one set in the page.
+- Several music servers or accounts on one hub: each one plays on its own. Play on one server no longer pauses a device that plays from another. Play On shows one group per server, named as the server is named in Psysonic ("Music server" when it has no name, numbered when two have the same name). The remote shows one server at a time; a tap on a device of another server or on "Show in remote" switches to it, and no music moves between servers. Apps and the API learn the rooms from the hub (`rooms` in docs/PROTOCOL.md, `?room=` in docs/API.md).
+- The web page tells you when a new hub version is out. A button next to the connection status opens a small window with a link to the release notes and the command that updates the hub. The hub looks on GitHub about a minute after it starts and then once a day; release candidates do not count. `HUB_UPDATE_CHECK=off` in `.env` turns the lookup off.
+
+### Changed
+
+- The "looks guessable" warning for the web password no longer flags long passphrases, and it says how to change the password in the web page.
+- The next release is 0.5.0, not 0.4.4: several music servers on one hub and the web password in the page are new features.
+
+### Fixed
+
+- Pressing Play on a device while Play On is still switching to another one no longer leaves two devices playing. The newest Play wins, the switch is cancelled, and the web page says which device plays now.
+- Play On's labels and messages are translated into all 16 languages. Before, every language except English and German showed them in English. The Play along button's name for screen readers and voice control now contains the words it shows.
+- The notes of a release candidate name its own image (`X.Y.Z-rc.N`) and say how to go back. Before, they named the image of the final version, which only exists once that version is released.
+- The suggested web password is always one the page rates strong. Before, about 1 in 40,000 suggestions contained a run like "AAA" and was rated one step lower.
+
 ## [0.4.3] - 2026-12-06
 
 ### Changed

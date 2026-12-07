@@ -7,6 +7,7 @@ header {
   flex-wrap: wrap;
   gap: 10px 12px;
   padding: 22px 2px 16px;
+  position: relative; /* anchors the update window */
 }
 .brand {
   display: flex;
@@ -95,4 +96,93 @@ header {
 }
 .pill.bad .dot {
   background: var(--danger);
+}
+
+/* update notice: a button beside the status that opens a small window under the header.
+   The window hangs from the header's right edge, so it never runs off a narrow screen. */
+.update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 99px;
+  padding: 4px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.update-pill:hover {
+  filter: brightness(1.08);
+}
+.update-pill svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.update-panel {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  color: var(--text);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+.update-panel p {
+  margin: 0;
+}
+.update-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.update-panel .sub {
+  margin-top: 2px;
+  font-size: 13px;
+}
+.update-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.update-notes:hover {
+  border-color: var(--accent);
+}
+.update-notes svg {
+  width: 14px;
+  height: 14px;
+}
+.update-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+@media (forced-colors: active) {
+  .update-pill {
+    border-color: ButtonText;
+  }
+  .update-panel {
+    border-color: CanvasText;
+  }
 }

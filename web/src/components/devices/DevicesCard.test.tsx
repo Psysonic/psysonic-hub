@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { hub } from '../../hub/HubConnection.ts';
 import { initialHubState, useHubStore } from '../../store/useHubStore.ts';
 import type { Device } from '../../types.ts';
 import { DevicesCard } from './DevicesCard.tsx';
 
-vi.mock('../../hub/HubConnection.ts', () => ({ hub: { transfer: vi.fn(), groupOutput: vi.fn() } }));
+vi.mock('../../hub/HubConnection.ts', () => ({ hub: { transfer: vi.fn(), groupOutput: vi.fn(), showRoom: vi.fn() } }));
 
 afterEach(() => {
   cleanup();
@@ -87,6 +87,16 @@ it('says when a switch did not happen, as a status message', () => {
   expect(status.textContent).toContain('devices.failed.saveFailed');
 });
 
+it('says when Play on another device cancelled the switch', () => {
+  useHubStore.setState({
+    devices: [pc({ active: false }), tv(), android({ active: true })],
+    transferError: { to: 'tv', from: 'android', reason: 'started_elsewhere', at: 0 },
+  });
+
+  const { getByRole } = render(<DevicesCard />);
+  expect(getByRole('status').textContent).toContain('devices.failed.startedElsewhere');
+});
+
 it('explains a refused switch between different music servers or accounts', () => {
   useHubStore.setState({
     devices: [pc(), tv({ name: 'Psysonic TV' })],
@@ -95,4 +105,62 @@ it('explains a refused switch between different music servers or accounts', () =
 
   const { getByRole } = render(<DevicesCard />);
   expect(getByRole('status').textContent).toContain('devices.failed.serverMismatch');
+});
+
+describe('several music servers (the test value of docs/PROTOCOL.md, "Rooms")', () => {
+  const A = 'r-5a80d5bd7179';
+  const B = 'r-0d955ec0cd18';
+  const rooms = [
+    { id: A, name: 'Server A', active: 'pc' },
+    { id: B, active: 'tv' },
+  ];
+
+  /** PC and Android on server A (the remote shows it), the TV plays on another server. */
+  function twoServers() {
+    useHubStore.setState({
+      devices: [pc({ room: A }), android({ room: A }), tv({ room: B, active: true })],
+      rooms,
+      defaultRoom: A,
+      roomStates: { [B]: { state: { from: 'tv', ts: 1, playing: true, title: 'Title', artist: 'Band' }, at: 1 } },
+    });
+
+    return render(<DevicesCard />);
+  }
+
+  const headings = (el: HTMLElement) => [...el.querySelectorAll('h3')].map((h) => h.textContent);
+
+  it('one music server looks as before: no groups', () => {
+    useHubStore.setState({ devices: [pc({ room: A }), tv({ room: A })], rooms: [rooms[0]], defaultRoom: A });
+    const { container } = render(<DevicesCard />);
+    expect(headings(container)).toEqual([]);
+  });
+
+  it('one group per server, named as in the app, else "Music server"; the shown one says so', () => {
+    const { container, getByText } = twoServers();
+    expect(headings(container)).toEqual(['Server A', 'devices.room.unnamed']);
+    expect(getByText('devices.room.shown').closest('section')?.querySelector('h3')?.textContent).toBe('Server A');
+
+    expect(getByText('devices.room.showHere').closest('section')?.querySelector('h3')?.textContent).toBe(
+      'devices.room.unnamed',
+    );
+  });
+
+  it('a tap in another group shows that server in the remote and moves no music', () => {
+    const { getByText } = twoServers();
+    fireEvent.click(getByText('TV'));
+    expect(hub.showRoom).toHaveBeenCalledWith(B);
+    expect(hub.transfer).not.toHaveBeenCalled();
+    fireEvent.click(getByText('devices.room.showHere'));
+    expect(hub.showRoom).toHaveBeenCalledTimes(2);
+    fireEvent.click(getByText('Android'));
+    expect(hub.transfer).toHaveBeenCalledWith('android');
+  });
+
+  it('the other server says in words what plays there; "Play along" stays within the shown server', () => {
+    const { container, getAllByText } = twoServers();
+    expect(getAllByText('devices.room.playing')).toHaveLength(1);
+    expect(getAllByText('devices.nowPlaying')).toHaveLength(1); // only the PC: the TV's tile is not highlighted
+    expect(joinButtons(container)).toHaveLength(1);
+    expect(container.querySelector('.dev[aria-current]')?.textContent).toContain('PC');
+  });
 });

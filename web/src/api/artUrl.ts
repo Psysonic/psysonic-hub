@@ -7,15 +7,19 @@ const loading = new Map<string, Promise<string | null>>();
 
 const keyOf = (player: string, coverArt: string, size: number) => `${player}|${size}:${coverArt}`;
 
-/** Library artwork (fetched once per player, cover and size), or null when there is none. */
-export function artUrl(player: string, coverArt: string, size: number): Promise<string | null> {
+/**
+ * Library artwork (fetched once per player, cover and size), or null when there is none. `room` is the player's
+ * room: the hub asks a player of that music server.
+ */
+export function artUrl(player: string, coverArt: string, size: number, room?: string): Promise<string | null> {
   const key = keyOf(player, coverArt, size);
   const hit = loaded.get(key);
   if (hit) return Promise.resolve(hit);
   const pending = loading.get(key);
   if (pending) return pending;
 
-  const p = fetchImage(`/api/art?id=${encodeURIComponent(coverArt)}&size=${size}`).then((url) => {
+  const inRoom = room ? `&room=${encodeURIComponent(room)}` : '';
+  const p = fetchImage(`/api/art?id=${encodeURIComponent(coverArt)}&size=${size}${inRoom}`).then((url) => {
     loading.delete(key);
     if (url) loaded.set(key, url);
     return url;
