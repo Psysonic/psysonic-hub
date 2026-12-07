@@ -10,6 +10,7 @@ Every version has its own section. The section of a version becomes the text of 
 - No password in `.env` needed: sign in once with the device token and set a user name and password under Settings.
 - Forgot the password? The sign-in page explains the way back in: a new `HUB_PASSWORD` in `.env` replaces the one set in the page.
 - Several music servers or accounts on one hub: each one plays on its own. Play on one server no longer pauses a device that plays from another. Play On shows one group per server, named as the server is named in Psysonic ("Music server" when it has no name, numbered when two have the same name). The remote shows one server at a time; a tap on a device of another server or on "Show in remote" switches to it, and no music moves between servers. Apps and the API learn the rooms from the hub (`rooms` in docs/PROTOCOL.md, `?room=` in docs/API.md).
+- The web page tells you when a new hub version is out. A button next to the connection status opens a small window with a link to the release notes and the command that updates the hub. The hub looks on GitHub about a minute after it starts and then once a day; release candidates do not count. `HUB_UPDATE_CHECK=off` in `.env` turns the lookup off.
 
 ### Changed
 

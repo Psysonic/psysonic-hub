@@ -21,6 +21,15 @@ export interface Device {
   room?: string;
 }
 
+/** A newer released hub version (docs/PROTOCOL.md, "Update notice"). */
+export interface UpdateInfo {
+  version: string;
+  /** The hub's own version. */
+  current: string;
+  /** The release notes on GitHub. */
+  url: string;
+}
+
 /** A room as the hub lists it (docs/PROTOCOL.md, "Rooms"). */
 export interface RoomInfo {
   id: string;
@@ -139,6 +148,8 @@ export interface WelcomeMessage {
   state: RelayedState | null;
   /** Web remotes only: the latest state of every room, by room id. */
   states?: Record<string, RelayedState>;
+  /** Web remotes only: a newer hub version, when the hub found one. */
+  update?: UpdateInfo;
   settings: SharedSettings;
   syncConfig: SyncConfig;
   syncCatalog: SyncCategory[];
@@ -155,5 +166,6 @@ export type HubMessage =
   | { t: 'settings'; category: string; value: Record<string, unknown> }
   | { t: 'command'; from: string; action: string; args: Record<string, unknown> | null }
   | { t: 'transfer-failed'; to: string; reason: string }
+  | ({ t: 'update' } & UpdateInfo)
   | { t: 'browse-result'; rid: string; from?: string; result?: BrowseResult; error?: string }
   | { t: 'pong' };

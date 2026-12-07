@@ -175,5 +175,11 @@
   "devices.room.showHere": "Vis i fjernkontrollen",
   "devices.room.tapShows": "Viser denne musikkserveren i fjernkontrollen. Musikken blir der den er.",
   "devices.room.playing": "Spiller: {{track}}",
-  "devices.room.paused": "Pause: {{track}}"
+  "devices.room.paused": "Pause: {{track}}",
+  "update.button": "Oppdatering {{version}}",
+  "update.title": "Versjon {{version}} er ute",
+  "update.current": "Du bruker {{current}}.",
+  "update.whatsNew": "Hva er nytt?",
+  "update.howTo": "Slik oppdaterer du",
+  "update.folderHint": "Kjør dette i mappen med docker-compose.yml."
 }

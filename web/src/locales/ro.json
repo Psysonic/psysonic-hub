@@ -176,5 +176,11 @@
   "devices.room.showHere": "Arată în telecomandă",
   "devices.room.tapShows": "Arată acest server de muzică în telecomandă. Muzica rămâne unde este.",
   "devices.room.playing": "Redă: {{track}}",
-  "devices.room.paused": "În pauză: {{track}}"
+  "devices.room.paused": "În pauză: {{track}}",
+  "update.button": "Actualizare {{version}}",
+  "update.title": "Versiunea {{version}} este disponibilă",
+  "update.current": "Folosești {{current}}.",
+  "update.whatsNew": "Ce este nou?",
+  "update.howTo": "Cum actualizezi",
+  "update.folderHint": "Rulează în dosarul cu docker-compose.yml."
 }

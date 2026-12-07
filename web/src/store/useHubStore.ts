@@ -12,6 +12,7 @@ import type {
   RoomInfo,
   SyncCategory,
   SyncConfig,
+  UpdateInfo,
 } from '../types.ts';
 
 export interface HubState {
@@ -45,6 +46,8 @@ export interface HubState {
   serverCheck: boolean;
   /** The last switch this page asked for that did not happen (shown under Play on). */
   transferError: TransferError | null;
+  /** A newer hub version, when the hub found one (docs/PROTOCOL.md, "Update notice"). */
+  update: UpdateInfo | null;
 }
 
 export interface RoomState {
@@ -78,6 +81,7 @@ export const initialHubState: HubState = {
   page: 'remote',
   serverCheck: true,
   transferError: null,
+  update: null,
 };
 
 /** What the hub told this page. Written by the connection, read by the components. */

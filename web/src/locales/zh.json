@@ -174,5 +174,11 @@
   "devices.room.showHere": "在遥控中显示",
   "devices.room.tapShows": "在遥控中显示此音乐服务器。音乐不会转移。",
   "devices.room.playing": "播放中：{{track}}",
-  "devices.room.paused": "已暂停：{{track}}"
+  "devices.room.paused": "已暂停：{{track}}",
+  "update.button": "更新 {{version}}",
+  "update.title": "版本 {{version}} 已发布",
+  "update.current": "你正在使用 {{current}}。",
+  "update.whatsNew": "新功能",
+  "update.howTo": "如何更新",
+  "update.folderHint": "在 docker-compose.yml 所在的文件夹中运行。"
 }

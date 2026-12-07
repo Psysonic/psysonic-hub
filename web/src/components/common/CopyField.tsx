@@ -1,8 +1,6 @@
-import { Check, Copy } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { type ReactNode, useRef } from 'react';
 
-import { copyText } from '../../utils/copyText.ts';
+import { CopyButton } from './CopyButton.tsx';
 
 interface Props {
   id: string;
@@ -16,15 +14,7 @@ interface Props {
 
 /** A read-only value with a Copy button. */
 export function CopyField({ id, label, value, secret, children }: Props) {
-  const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    if (!(await copyText(value, input.current))) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
 
   return (
     <div className="copy-field">
@@ -34,10 +24,7 @@ export function CopyField({ id, label, value, secret, children }: Props) {
       <div className="copy-row">
         <input ref={input} id={id} type={secret ? 'password' : 'text'} readOnly value={value} spellCheck={false} />
         {children}
-        <button type="button" className="btn ghost icon-label" onClick={() => void copy()}>
-          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          {copied ? t('connect.copied') : t('connect.copy')}
-        </button>
+        <CopyButton value={value} field={input} />
       </div>
     </div>
   );

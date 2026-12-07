@@ -177,5 +177,11 @@
   "devices.room.showHere": "Показать в пульте",
   "devices.room.tapShows": "Показывает этот музыкальный сервер в пульте. Музыка остаётся на месте.",
   "devices.room.playing": "Играет: {{track}}",
-  "devices.room.paused": "На паузе: {{track}}"
+  "devices.room.paused": "На паузе: {{track}}",
+  "update.button": "Обновление {{version}}",
+  "update.title": "Вышла версия {{version}}",
+  "update.current": "У вас версия {{current}}.",
+  "update.whatsNew": "Что нового?",
+  "update.howTo": "Как обновить",
+  "update.folderHint": "Выполните в папке с вашим docker-compose.yml."
 }

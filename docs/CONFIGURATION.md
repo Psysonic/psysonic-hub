@@ -15,6 +15,7 @@ The hub reads its settings from the `.env` file next to `compose.yaml` (start fr
 | `HUB_ALLOWED_ORIGINS` | no | Extra browser origins allowed to open the web socket. |
 | `HUB_CORS_ORIGINS` | no | Browser origins allowed to call `/api` from another site. |
 | `HUB_SERVER_CHECK` | no | `off` to allow handing playback between devices on different music servers or accounts (default: refused, because the queue travels through the music server). If two devices reach the same server by different addresses, give each the other's address as its alternate address instead. |
+| `HUB_UPDATE_CHECK` | no | `off` to stop the hub from looking up new versions on GitHub (default: once a day; the web page then shows a notice when a new version is out). |
 | `HUB_YIELD_TIMEOUT_MS` | no | How long the playing device may take to save its queue during a handoff before the hub pauses it and starts the target from the last known state. Default `10000`. |
 | `HUB_MAX_CONNECTIONS`, `HUB_MAX_CONNECTIONS_PER_IP` | no | Open connections in total and per address. Default `64` and `16`. |
 | `HUB_BIND` | no | Address to listen on outside Docker (default all). |

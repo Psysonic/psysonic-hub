@@ -175,5 +175,11 @@
   "devices.room.showHere": "Toon in afstandsbediening",
   "devices.room.tapShows": "Toont deze muziekserver in de afstandsbediening. De muziek blijft waar hij is.",
   "devices.room.playing": "Speelt: {{track}}",
-  "devices.room.paused": "Gepauzeerd: {{track}}"
+  "devices.room.paused": "Gepauzeerd: {{track}}",
+  "update.button": "Update {{version}}",
+  "update.title": "Versie {{version}} is uit",
+  "update.current": "Je gebruikt {{current}}.",
+  "update.whatsNew": "Wat is er nieuw?",
+  "update.howTo": "Zo werk je bij",
+  "update.folderHint": "Voer dit uit in de map met je docker-compose.yml."
 }

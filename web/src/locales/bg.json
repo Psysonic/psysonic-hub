@@ -175,5 +175,11 @@
   "devices.room.showHere": "Покажи в дистанционното",
   "devices.room.tapShows": "Показва този музикален сървър в дистанционното. Музиката не се премества.",
   "devices.room.playing": "Свири: {{track}}",
-  "devices.room.paused": "На пауза: {{track}}"
+  "devices.room.paused": "На пауза: {{track}}",
+  "update.button": "Обновление {{version}}",
+  "update.title": "Излезе версия {{version}}",
+  "update.current": "Използвате {{current}}.",
+  "update.whatsNew": "Какво ново?",
+  "update.howTo": "Как да обновите",
+  "update.folderHint": "Изпълнете в папката с вашия docker-compose.yml."
 }

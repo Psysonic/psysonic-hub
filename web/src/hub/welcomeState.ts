@@ -24,6 +24,7 @@ export function welcomeState(m: WelcomeMessage, now = Date.now()): Partial<HubSt
     defaultRoom: m.room ?? null,
     queues: m.queues ?? {},
     serverCheck: m.serverCheck !== false,
+    update: m.update ?? null,
     ...(m.state ? { state: m.state, stateAt: now } : {}),
   };
 }

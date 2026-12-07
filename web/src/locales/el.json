@@ -175,5 +175,11 @@
   "devices.room.showHere": "Εμφάνιση στον τηλεχειρισμό",
   "devices.room.tapShows": "Εμφανίζει αυτόν τον διακομιστή μουσικής στον τηλεχειρισμό. Η μουσική δεν μετακινείται.",
   "devices.room.playing": "Παίζει: {{track}}",
-  "devices.room.paused": "Σε παύση: {{track}}"
+  "devices.room.paused": "Σε παύση: {{track}}",
+  "update.button": "Ενημέρωση {{version}}",
+  "update.title": "Κυκλοφόρησε η έκδοση {{version}}",
+  "update.current": "Χρησιμοποιείτε την {{current}}.",
+  "update.whatsNew": "Τι νέο υπάρχει;",
+  "update.howTo": "Πώς γίνεται η ενημέρωση",
+  "update.folderHint": "Εκτελέστε το στον φάκελο με το docker-compose.yml σας."
 }

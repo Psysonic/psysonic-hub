@@ -6,6 +6,7 @@ import { LanguagePicker } from './LanguagePicker.tsx';
 import { Logo } from './Logo.tsx';
 import { PageSwitch } from './PageSwitch.tsx';
 import { StatusPill } from './StatusPill.tsx';
+import { UpdateNotice } from './UpdateNotice.tsx';
 
 export function Header() {
   const { t } = useTranslation();
@@ -19,6 +20,7 @@ export function Header() {
       </div>
       <LanguagePicker />
       <StatusPill />
+      <UpdateNotice />
       {inside && <PageSwitch />}
       {canSignOut && (
         <button className="link-btn" type="button" onClick={() => void signOut()}>

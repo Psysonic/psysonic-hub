@@ -175,5 +175,11 @@
   "devices.room.showHere": "Show in remote",
   "devices.room.tapShows": "Shows this music server in the remote. No music moves.",
   "devices.room.playing": "Playing: {{track}}",
-  "devices.room.paused": "Paused: {{track}}"
+  "devices.room.paused": "Paused: {{track}}",
+  "update.button": "Update {{version}}",
+  "update.title": "Version {{version}} is out",
+  "update.current": "You are running {{current}}.",
+  "update.whatsNew": "What's new?",
+  "update.howTo": "How to update",
+  "update.folderHint": "Run this in the folder with your docker-compose.yml."
 }

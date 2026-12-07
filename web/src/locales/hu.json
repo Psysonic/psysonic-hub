@@ -175,5 +175,11 @@
   "devices.room.showHere": "Megjelenítés a távirányítóban",
   "devices.room.tapShows": "Ezt a zeneszervert mutatja a távirányítóban. A zene ott marad, ahol van.",
   "devices.room.playing": "Lejátszás: {{track}}",
-  "devices.room.paused": "Szüneteltetve: {{track}}"
+  "devices.room.paused": "Szüneteltetve: {{track}}",
+  "update.button": "Frissítés: {{version}}",
+  "update.title": "Megjelent a(z) {{version}} verzió",
+  "update.current": "A(z) {{current}} verziót használod.",
+  "update.whatsNew": "Újdonságok",
+  "update.howTo": "Így frissíthetsz",
+  "update.folderHint": "Futtasd abban a mappában, ahol a docker-compose.yml van."
 }

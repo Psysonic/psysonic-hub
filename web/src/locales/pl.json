@@ -177,5 +177,11 @@
   "devices.room.showHere": "Pokaż w pilocie",
   "devices.room.tapShows": "Pokazuje ten serwer muzyki w pilocie. Muzyka zostaje tam, gdzie jest.",
   "devices.room.playing": "Odtwarza: {{track}}",
-  "devices.room.paused": "Wstrzymano: {{track}}"
+  "devices.room.paused": "Wstrzymano: {{track}}",
+  "update.button": "Aktualizacja {{version}}",
+  "update.title": "Dostępna jest wersja {{version}}",
+  "update.current": "Używasz wersji {{current}}.",
+  "update.whatsNew": "Co nowego?",
+  "update.howTo": "Jak zaktualizować",
+  "update.folderHint": "Uruchom to w folderze z plikiem docker-compose.yml."
 }
