@@ -1,10 +1,8 @@
-/* devices — each connected player is a tile in a responsive grid */
-/* auto-fit: 1 player = one wide tile, 2+ = two columns (one column on phones); a lone last tile spans the row.
-   The list has a max height and scrolls inside the card instead of growing the page. */
+/* devices — each connected player is one row; Cast receivers follow in a group of their own.
+   One column at every width: a row holds the device and, at its end, "Play along" or the word
+   that it plays, so nothing runs over the card's edge. The list has a max height and scrolls
+   inside the card instead of growing the page. */
 #devices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
   max-height: min(60vh, 480px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -13,41 +11,61 @@
   padding: 4px;
   margin: 8px -4px 0; /* room so focus rings aren't clipped by the scroll box */
 }
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* A device's row: the tap target (.dev) and "Play along". The button moves below the name only
+   when the name would get too short to read. */
 .device-output {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-#devices > .device-output:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-.dev {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 84px;
-  padding: 16px;
-  margin: 0;
-  cursor: pointer;
+  gap: 8px 10px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 10px 12px 10px 16px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  font: inherit;
-  text-align: left;
   color: var(--text);
   background: var(--bg-sidebar);
   transition:
     background 0.15s,
     border-color 0.15s;
 }
-.dev:hover {
+.device-output:has(> .dev:hover) {
   background: var(--bg-hover);
 }
-.dev.active {
+.device-output.active {
   color: var(--accent);
   background: var(--accent-dim);
   border-color: var(--accent);
   font-weight: 700;
+}
+.device-output.active:has(> .dev:hover) {
+  background: var(--accent-glow);
+}
+.dev {
+  flex: 1 1 9rem;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.dev:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 .dev svg {
   flex: none;
@@ -61,20 +79,26 @@
   flex-direction: column;
   gap: 2px;
 }
+/* A long name takes a second line on a phone instead of losing its end. */
 .dev .name {
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .dev .chip {
+  flex: none;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* What plays on a music server the remote does not show (in words, not by colour). */
-.dev .playing-there {
+/* Under the name: the phone a Cast receiver plays through, or what plays on a music server the remote
+   does not show (in words, not by colour). */
+.dev .sub-line {
   font-size: 13px;
   font-weight: 400;
   color: var(--text-2);
@@ -82,13 +106,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dev:hover .playing-there {
+.device-output:has(> .dev:hover) .sub-line {
   color: var(--text);
 }
 
-.device-output {
-  position: relative;
-  min-width: 0;
+/* Cast receivers, below the apps: a tap there is not mistaken for the TV app on the same screen. */
+.cast-group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.cast-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.cast-head span {
+  font-weight: 400;
+  color: var(--muted);
 }
 
 /* Several music servers: one group each (docs/PROTOCOL.md, "Rooms"). */
@@ -143,14 +183,6 @@
 .room-show:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-.room-devices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-}
-.room-devices > .device-output:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
 }
 /* "Play along": joins the playing device's group, or leaves it (pressed). */
 .join {
@@ -207,20 +239,4 @@
   height: 18px;
   margin-top: 1px;
   color: var(--danger);
-}
-
-.cast-source {
-  display: none;
-  position: absolute;
-  inset-inline: 3px;
-  inset-block-end: 0;
-  background: var(--bg-card);
-  color: var(--accent);
-  border-radius: var(--radius-sm);
-  padding: 2px 6px;
-  font-size: 11px;
-  pointer-events: none;
-}
-.dev:is(:active, :hover, :focus-visible) .cast-source {
-  display: block;
 }

@@ -34,7 +34,7 @@ export function RoomGroup({ room, shown, children }: Props) {
           </button>
         )}
       </div>
-      <div className="room-devices">{children}</div>
+      {children}
     </section>
   );
 }

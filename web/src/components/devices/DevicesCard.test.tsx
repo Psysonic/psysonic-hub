@@ -75,6 +75,37 @@ it('offers no group while a Cast receiver or TV plays, or with a different music
   expect(joinButtons(second.container)).toHaveLength(0);
 });
 
+/** The Cast group: the section of the heading that names Cast. */
+const castGroup = (el: HTMLElement) =>
+  [...el.querySelectorAll('h3, h4')].find((h) => h.textContent?.includes('devices.cast.title'))?.closest('section') ??
+  undefined;
+
+it('lists Cast receivers in a group of their own below the apps, each with the device it casts through', () => {
+  useHubStore.setState({ devices: [pc(), cast(), android(), tv()] });
+  const { container, getByText } = render(<DevicesCard />);
+  const group = castGroup(container);
+  expect(group?.textContent).toContain('Living room');
+  expect(group?.textContent).toContain('devices.cast.via');
+  for (const name of ['PC', 'Android', 'TV']) expect(group?.textContent).not.toContain(name);
+  // Below the apps, although the hub lists the receiver before the TV.
+  const order = getByText('TV').compareDocumentPosition(getByText('Living room'));
+  expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(getByText('Living room'));
+  expect(hub.transfer).toHaveBeenCalledWith('cast');
+});
+
+it('shows no Cast group when no phone announces a receiver', () => {
+  useHubStore.setState({ devices: [pc(), android(), tv()] });
+  const { container } = render(<DevicesCard />);
+  expect(castGroup(container)).toBeUndefined();
+});
+
+it('says that the playing receiver plays, in its own row', () => {
+  useHubStore.setState({ devices: [pc({ active: false }), cast({ active: true })] });
+  const { container } = render(<DevicesCard />);
+  expect(castGroup(container)?.textContent).toContain('devices.nowPlaying');
+});
+
 it('says when a switch did not happen, as a status message', () => {
   useHubStore.setState({
     devices: [pc(), tv()],
@@ -154,6 +185,19 @@ describe('several music servers (the test value of docs/PROTOCOL.md, "Rooms")', 
     expect(hub.showRoom).toHaveBeenCalledTimes(2);
     fireEvent.click(getByText('Android'));
     expect(hub.transfer).toHaveBeenCalledWith('android');
+  });
+
+  it('a Cast receiver is listed in the group of its server, under a heading one level below the server', () => {
+    useHubStore.setState({
+      devices: [pc({ room: A }), cast({ room: A }), tv({ room: B, active: true })],
+      rooms,
+      defaultRoom: A,
+    });
+
+    const { container } = render(<DevicesCard />);
+    const group = castGroup(container);
+    expect(group?.querySelector('h4')?.textContent).toContain('devices.cast.title');
+    expect(group?.parentElement?.closest('section')?.querySelector('h3')?.textContent).toBe('Server A');
   });
 
   it('the other server says in words what plays there; "Play along" stays within the shown server', () => {

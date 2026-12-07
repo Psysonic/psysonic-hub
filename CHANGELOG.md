@@ -16,6 +16,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 - The "looks guessable" warning for the web password no longer flags long passphrases, and it says how to change the password in the web page.
 - The next release is 0.5.0, not 0.4.4: several music servers on one hub and the web password in the page are new features.
+- Play On lists the devices in one column at every width, with Play along at the end of the device's row. Before, a wider window showed two columns that ran over the edge of the card as soon as a device offered Play along, and cut the names short.
+- Cast receivers are listed in a group of their own below the apps, each with the phone or tablet it casts through, so a tap on a receiver is not mistaken for the TV app on the same screen.
 
 ### Fixed
 
