@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Added
 
 - Change the web password in the web page under Settings, without editing `.env` or restarting. The page suggests a strong password on request, shows how strong yours is and warns when the current one is easy to guess. You stay signed in, other browsers are signed out, and the Psysonic apps are not affected.
