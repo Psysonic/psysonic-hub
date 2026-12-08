@@ -4,7 +4,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-07
+## [0.5.0] - 2026-12-08
 
 ### Added
 
@@ -18,13 +18,21 @@ Every version has its own section. The section of a version becomes the text of 
 
 - The "looks guessable" warning for the web password no longer flags long passphrases, and it says how to change the password in the web page.
 - The next release is 0.5.0, not 0.4.4: several music servers on one hub and the web password in the page are new features.
+- Play On lists the devices in one column at every width, with Play along at the end of the device's row. Before, a wider window showed two columns that ran over the edge of the card as soon as a device offered Play along, and cut the names short.
+- Cast receivers are listed in a group of their own below the apps, each with the phone or tablet it casts through, so a tap on a receiver is not mistaken for the TV app on the same screen.
 
 ### Fixed
 
 - Pressing Play on a device while Play On is still switching to another one no longer leaves two devices playing. The newest Play wins, the switch is cancelled, and the web page says which device plays now.
 - Play On's labels and messages are translated into all 16 languages. Before, every language except English and German showed them in English. The Play along button's name for screen readers and voice control now contains the words it shows.
 - The notes of a release candidate name its own image (`X.Y.Z-rc.N`) and say how to go back. Before, they named the image of the final version, which only exists once that version is released.
+- The notes of a release candidate name the tag of the last release as the way back (`0.4` for 0.5.0-rc.1). Before, they named the candidate's own `X.Y` tag, which only exists once that version is released.
+- A release candidate's hub reports its own version (`0.5.0-rc.1`) in the footer and in `/health`, and sees the final version as an update. Before, it reported the final version and never showed the update notice for it.
 - The suggested web password is always one the page rates strong. Before, about 1 in 40,000 suggestions contained a run like "AAA" and was rated one step lower.
+- Play pressed on a device while the device you moved playback to is still loading also wins now. Before, the loading device started anyway a moment later and paused the one you pressed Play on.
+- A device that switches to a music server without a name is grouped under "Music server" in Play On. Before, its group kept the name of the server it came from.
+- An app on one music server no longer shows the queue or the playing device of another music server on the same hub. Apps learn the active device and the queues of their own server only; the web page still shows every server.
+- Moving playback to a Cast receiver works more often: when the receiver does not start within 8 seconds, the hub asks the phone once more. Before, the switch failed when Android briefly lost the receiver right after the phone selected it, and the app noticed only after 20 seconds. While the receiver starts, Play On says "Connecting via" the phone instead of only "via".
 
 ## [0.4.3] - 2026-12-06
 

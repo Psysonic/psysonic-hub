@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { hub } from '../../hub/HubConnection.ts';
 import type { Device } from '../../types.ts';
+import { DeviceLabel } from './DeviceLabel.tsx';
 import { OutputIcon } from './OutputIcon.tsx';
 
 /** Adds a device to the playing device's group, or (pressed) takes it out again. */
@@ -39,26 +40,23 @@ interface Props {
   canJoin: boolean;
 }
 
-/** A player of the shown music server. A tap moves playback there and ends a running group. */
+/**
+ * A player of the shown music server, as one row: a tap moves playback there and ends a running group;
+ * "Play along" sits at the row's end, where the playing device says that it plays.
+ */
 export function DeviceTile({ device, leadsGroup, canJoin }: Props) {
-  const { t } = useTranslation();
   const selected = device.active || !!device.follower;
-  const source = selected && device.castFrom ? t('devices.castingFrom', { name: device.castFrom }) : undefined;
 
   return (
-    <div className="device-output">
+    <div className={selected ? 'device-output active' : 'device-output'}>
       <button
-        className={selected ? 'dev active' : 'dev'}
+        className="dev"
         type="button"
-        title={source}
         aria-current={device.active ? 'true' : undefined}
         onClick={() => hub.transfer(device.id)}
       >
         <OutputIcon device={device} />
-        {source && <span className="cast-source">{source}</span>}
-        <span className="label">
-          <span className="name">{device.name}</span>
-        </span>
+        <DeviceLabel device={device} />
         {device.active && <PlayingChip leadsGroup={leadsGroup} />}
       </button>
       {canJoin && <JoinButton device={device} />}

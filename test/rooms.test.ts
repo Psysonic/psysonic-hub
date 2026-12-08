@@ -180,6 +180,42 @@ function setup() {
   hub.setServer('phone', [KEY.main], 'Server A');
   assert.deepEqual(last(ws.pc, 'devices')!.rooms.map((r: Msg) => r.id), [ROOM_A], 'signed in to the PC\'s account: one room');
 }
+// a player sees active devices and queues of its own room only (an app that does not know rooms takes the
+// first active device for its own player); the room list and the web page still show every room
+{
+  const { hub, ws, play, joinWeb, clear } = setup();
+  joinWeb();
+  play('phone', 'b1');
+  const phoneActive = (s: FakeSocket) => last(s, 'devices')!.devices.find((d: Msg) => d.id === 'phone').active;
+  assert.equal(phoneActive(ws.phone), true, 'the phone sees itself active');
+  assert.equal(phoneActive(ws.pc), false, 'the PC on another server does not see the phone as active');
+  assert.equal(phoneActive(ws.web), true, 'the web page sees every room');
+  assert.equal(last(ws.pc, 'devices')!.rooms.find((r: Msg) => r.id === ROOM_B).active, 'phone', 'the room list still names it');
+  clear();
+  const queue = (trackId: string) => ({ index: 0, offset: 0, total: 1, tracks: [{ id: trackId, title: trackId }] });
+  hub.reportQueue('phone', queue('b1'));
+  assert.equal(last(ws.pc, 'queue'), undefined, 'no queue from another server');
+  assert.equal(last(ws.tv, 'queue'), undefined);
+  assert.equal(last(ws.web, 'queue')?.from, 'phone', 'the web page gets it');
+  hub.reportQueue('tv', queue('a1'));
+  assert.equal(last(ws.pc, 'queue')?.from, 'tv', 'a queue from the own room arrives');
+  const laptop = socket();
+  hub.join('laptop', { ws: laptop, name: 'Laptop', kind: 'desktop', server: [KEY.lan] });
+  const welcome = laptop.inbox.find((m) => m.t === 'welcome')!;
+  assert.deepEqual(Object.keys(welcome.queues), ['tv'], 'a player that joins gets the queues of its room only');
+  assert.equal(welcome.devices.find((d: Msg) => d.id === 'phone').active, false);
+  assert.equal(hub.deviceList().find((d) => d.id === 'phone')!.active, true, 'the REST API still sees every room');
+}
+// switching to a server the user gave no name: `server` without serverName means no name, the old one goes
+{
+  const { hub, ws } = setup();
+  hub.setServer('pc', [KEY.other]);
+  // the PC's new room comes first (it holds the earliest player); two rooms without a name are numbered
+  const unnamed = [{ id: ROOM_B, n: 1, active: null }, { id: ROOM_A, n: 2, active: null }];
+  assert.deepEqual(last(ws.pc, 'devices')!.rooms, unnamed, 'neither room is named');
+  hub.setServer('pc', [KEY.main, KEY.lan], 'Server A');
+  assert.equal(last(ws.pc, 'devices')!.rooms.find((r: Msg) => r.id === ROOM_A).name, 'Server A', 'back on its server: named again');
+}
 // a device that leaves and comes back finds its room as it was
 {
   const { hub, ws, play } = setup();

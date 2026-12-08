@@ -4,8 +4,11 @@
 
 The download table comes from .github/release/downloads.md; without that file there is none.
 For a release candidate (TAG vX.Y.Z-rc.N) it comes from downloads-rc.md if that file exists.
-Filled in: {version} (X.Y.Z), {full_version} (the tag without v, e.g. X.Y.Z-rc.N) and
-{minor} (X.Y). Exits with 1 if the section is missing or empty, or TAG is not a tag of VERSION.
+Filled in: {version} (X.Y.Z), {full_version} (the tag without v, e.g. X.Y.Z-rc.N), {minor} (X.Y)
+and {previous_minor}, the X.Y of the version released before this one ("latest" when there is
+none): the tag a release candidate's users go back to, since the candidate's own X.Y tag only
+exists once its version is released. Exits with 1 if the section is missing or empty, or TAG is
+not a tag of VERSION.
 """
 import pathlib
 import re
@@ -25,6 +28,16 @@ def section(text: str, version: str) -> str:
             end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
             return text[m.end():end].strip()
     return ""
+
+
+def previous_release(text: str, version: str) -> str | None:
+    """The version released before version: the first X.Y.Z section below its own; None if none."""
+    matches = list(HEADING.finditer(text))
+    for i, m in enumerate(matches):
+        if m.group("version") == version:
+            return next((later.group("version") for later in matches[i + 1:]
+                         if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", later.group("version"))), None)
+    return None
 
 
 def full_version(version: str, tag: str | None) -> str:
@@ -47,8 +60,10 @@ def notes(text: str, version: str, downloads: str = "", tag: str | None = None,
     if full != version and rc_downloads is not None:
         downloads = rc_downloads
     minor = ".".join(version.split(".")[:2])
-    table = (downloads.replace("{full_version}", full).replace("{minor}", minor)
-             .replace("{version}", version).strip())
+    previous = previous_release(text, version)
+    previous_minor = ".".join(previous.split(".")[:2]) if previous else "latest"
+    table = (downloads.replace("{full_version}", full).replace("{previous_minor}", previous_minor)
+             .replace("{minor}", minor).replace("{version}", version).strip())
     return f"{body}\n\n{table}" if table else body
 
 

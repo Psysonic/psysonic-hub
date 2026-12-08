@@ -42,7 +42,17 @@ interface PendingTransfer {
   abort: (reason: string, resume?: boolean) => void;
 }
 export interface ApiResult { status: number; [key: string]: unknown }
-export interface HubOptions { dataDir?: string; maxDevices?: number; serverCheck?: boolean; yieldTimeoutMs?: number }
+export interface HubOptions {
+  dataDir?: string;
+  maxDevices?: number;
+  serverCheck?: boolean;
+  yieldTimeoutMs?: number;
+  /** How long a Cast receiver may take to report playing before it gets its takeover once more (docs/PROTOCOL.md). */
+  castRetryMs?: number;
+}
+
+/** Measured: a Cast receiver reports playing 2.6 to 4 s after its takeover; the app gives up after 20 s. */
+export const CAST_RETRY_MS = 8000;
 
 /** Drops keys whose value is undefined, so they are never stored or relayed. */
 export function dropUndefined<T extends object>(o: T): T {
@@ -79,7 +89,13 @@ const serversMatch = (a: string[] | undefined, b: string[] | undefined) => !a?.l
 
 const ACTIONS = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'volume', 'shuffle', 'repeat']);
 
-export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, yieldTimeoutMs = 10_000 }: HubOptions = {}) {
+export function createHub({
+  dataDir = '',
+  maxDevices = 16,
+  serverCheck = true,
+  yieldTimeoutMs = 10_000,
+  castRetryMs = CAST_RETRY_MS,
+}: HubOptions = {}) {
   /** 'change' events: 'devices' | 'state' | 'cover' | 'config' (used by the SSE stream). */
   const events = new EventEmitter();
   events.setMaxListeners(100);
@@ -89,6 +105,22 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   const capable = new Set<string>();
   let pending: PendingTransfer | null = null; // in-flight transfer
   let lastTakeover: { to: string; by: string } | null = null; // the transfer that was just handed to a device
+  /** A target that was handed the queue and has not reported playing yet (it loads): see supersedeTransfer. */
+  let starting: { to: string; by: string; overruled: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  /**
+   * A Cast receiver that was handed the queue and has not reported playing yet: it connects (`connecting` in the
+   * device list). Right after the phone selects the receiver, Android can lose it for a moment and fall back to the
+   * phone, which ends the cast; the same takeover a little later usually works.
+   */
+  let castRetry: { to: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  const endCastRetry = () => {
+    if (castRetry) clearTimeout(castRetry.timer);
+    castRetry = null;
+  };
+  const endStarting = () => {
+    if (starting) clearTimeout(starting.timer);
+    starting = null;
+  };
 
   // ---- rooms: one per music server + account, each with its own playback (docs/PROTOCOL.md, "Rooms") ----
   let rooms: Room[] = [];
@@ -258,23 +290,44 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     }
     return new Set([...devices].filter(([id, d]) => d.castId && shown.get(d.castId) !== id).map(([id]) => id));
   };
-  const deviceList = (): Device[] => {
+  /**
+   * The device list. Seen from a player (`viewerRoom`), `active` and `follower` are set only in that player's
+   * room: an app that does not know rooms takes the first active device for its own player. The room list
+   * names every room's active device; web remotes and the REST API see every room.
+   */
+  const deviceList = (viewerRoom?: string): Device[] => {
     const hidden = duplicateCasts();
-    return [...devices].filter(([id]) => !hidden.has(id)).map(([id, d]) => ({
-      id, name: d.name, kind: d.kind, active: activeOf(id) === id, follower: followers.has(id), groupCapable: capable.has(id),
-      castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server, room: roomOfDevice.get(id),
-    }));
+    return [...devices].filter(([id]) => !hidden.has(id)).map(([id, d]) => {
+      const room = roomOfDevice.get(id);
+      const shown = !viewerRoom || room === viewerRoom;
+      return {
+        id, name: d.name, kind: d.kind, active: shown && activeOf(id) === id, follower: shown && followers.has(id),
+        groupCapable: capable.has(id), castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server, room,
+        connecting: castRetry?.to === id || undefined,
+      };
+    });
   };
+  /** The room a recipient sees (a player's own), or undefined for a web remote, which sees every room. */
+  const viewOf = (id: string) => (devices.get(id)?.kind === 'web' ? undefined : roomOfDevice.get(id));
   /** Can these two devices share a queue? (same music server + account, when both say which) */
   const compatible = (aId: string, bId: string) => !serverCheck || serversMatch(devices.get(aId)?.server, devices.get(bId)?.server);
   const notify = (id: string, msg: unknown) => { const d = devices.get(id); if (d) send(d.ws, msg); };
   const broadcast = (msg: unknown, exceptId?: string) => {
     for (const [id, d] of devices) if (id !== exceptId) send(d.ws, msg);
   };
-  const queueMap = (): Record<string, QueueWindow> =>
-    Object.fromEntries([...devices].flatMap(([id, d]) => (d.queue ? [[id, d.queue]] : [])));
+  /** The queues a recipient gets: a player those of its own room, a web remote all. */
+  const queueMap = (viewerRoom?: string): Record<string, QueueWindow> =>
+    Object.fromEntries(
+      [...devices].flatMap(([id, d]) => (d.queue && (!viewerRoom || roomOfDevice.get(id) === viewerRoom) ? [[id, d.queue]] : [])),
+    );
   const announceDevices = () => {
-    broadcast({ t: 'devices', devices: deviceList(), rooms: roomList() });
+    const rooms = roomList();
+    const lists = new Map<string | undefined, Device[]>(); // one list per room seen, built once
+    for (const [id, d] of devices) {
+      const view = viewOf(id);
+      if (!lists.has(view)) lists.set(view, deviceList(view));
+      send(d.ws, { t: 'devices', devices: lists.get(view), rooms });
+    }
     events.emit('change', 'devices');
   };
 
@@ -303,22 +356,26 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const web = entry.kind === 'web';
     // A player's own room; a web remote has none and starts on the default room.
     const room = (web ? defaultRoom() : roomOfDevice.get(id)) ?? null;
+    const view = viewOf(id);
     send(ws, {
-      t: 'welcome', v: PROTOCOL, you: id, room, rooms: roomList(), devices: deviceList(),
+      t: 'welcome', v: PROTOCOL, you: id, room, rooms: roomList(), devices: deviceList(view),
       state: roomState(room ?? undefined).lastState,
       ...(web ? { states: allStates(), ...(update ? { update } : {}) } : {}),
-      settings: sharedSettings, syncConfig, syncCatalog: CATALOG, serverCheck, queues: queueMap(),
+      settings: sharedSettings, syncConfig, syncCatalog: CATALOG, serverCheck, queues: queueMap(view),
     });
     announceDevices();
     return {};
   }
 
-  /** The user switched music server/account on a device, or renamed the server (`serverName` left out = unchanged). */
+  /**
+   * The user switched music server/account on a device, or renamed the server. `serverName` left out = the
+   * server has no name: the apps leave it out exactly then, so a name from the previous server must not stay.
+   */
   function setServer(id: string, server: unknown, serverName?: unknown) {
     const d = devices.get(id);
     if (!d) return;
     d.server = cleanServerKeys(server);
-    if (serverName !== undefined) d.serverName = cleanServerName(serverName);
+    d.serverName = cleanServerName(serverName);
     regroup();
     for (const member of followers) {
       const lead = activeOf(member);
@@ -337,6 +394,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     if (r.activeId === id && followersIn(roomId).length) selectOutput(id, false, id);
     devices.delete(id);
     if (pending?.prevId === id) pending.finish(); // the playing device vanished mid-handoff: nothing left to wait for
+    if (starting?.to === id) endStarting();
     if (r.activeId === id) {
       r.activeId = null;
       // Like Spotify: when the active device disappears, playback stops. Keep the
@@ -362,12 +420,24 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const playing = !!state.playing;
     const dev = devices.get(id);
     if (dev) dev.state = { ...state, ts: Date.now() };
+    // The receiver plays, or a newer Play in its room ends its switch: it no longer connects.
+    if (playing && castRetry && roomOfDevice.get(castRetry.to) === roomId) endCastRetry();
+    if (playing && starting?.to === id) {
+      const { overruled } = starting;
+      endStarting();
+      // A newer Play on another device of the room overruled this switch while the target loaded: its start is stale.
+      if (overruled) {
+        command(id, 'pause', null, 'hub');
+        return;
+      }
+    }
     const started = playing && !(r.activeId === id && r.lastState?.from === id && r.lastState.playing);
     // Only one device plays at a time in a room (one music server + account): a device that starts playing
     // becomes the room's active one and the previously active device there is told to pause.
-    if (playing && r.activeId && r.activeId !== id) {
+    const paused = playing && r.activeId && r.activeId !== id ? r.activeId : null;
+    if (paused) {
       clearFollowers(roomId);
-      const old = devices.get(r.activeId);
+      const old = devices.get(paused);
       if (old) send(old.ws, { t: 'command', from: 'hub', action: 'pause', args: null });
     }
     if (playing) r.activeId = id;
@@ -382,27 +452,37 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       sendRoomState(roomId, id);
     }
     announceDevices();
-    if (playing) supersedeTransfer(id);
+    if (playing) supersedeTransfer(id, paused);
     events.emit('change', 'state');
   }
 
   /**
-   * Play was pressed on a third device of the same room while a switch there still waits for the old device
-   * to yield: the newest Play wins. The switch is cancelled, so the target does not start on top of it, and
-   * the old device stays paused. Runs after the new device is announced as active, so the requester can name it.
+   * Play was pressed on a third device of the same room while a switch there is still under way: the newest
+   * Play wins. While the switch waits for the old device to yield, it is cancelled, so the target does not
+   * start on top of it, and the old device stays paused. When the target already has the queue and still
+   * loads, it is told to pause, and its own start that follows is stale (see reportState). Runs after the new
+   * device is announced as active, so the requester can name it.
    */
-  function supersedeTransfer(id: string) {
-    if (!pending || id === pending.to || id === pending.prevId) return;
-    if (roomOfDevice.get(id) === roomOfDevice.get(pending.to)) pending.abort('started_elsewhere', false);
+  function supersedeTransfer(id: string, paused: string | null) {
+    if (pending && id !== pending.to && id !== pending.prevId) {
+      if (roomOfDevice.get(id) === roomOfDevice.get(pending.to)) pending.abort('started_elsewhere', false);
+      return;
+    }
+    if (!starting || starting.overruled || id === starting.to) return;
+    if (roomOfDevice.get(id) !== roomOfDevice.get(starting.to)) return;
+    starting.overruled = true;
+    if (paused !== starting.to) command(starting.to, 'pause', null, 'hub');
+    notify(starting.by, { t: 'transfer-failed', to: starting.to, reason: 'started_elsewhere' });
   }
 
-  /** A player's queue changed: keep it and pass it on (remotes show the active device's queue). */
+  /** A player's queue changed: keep it and pass it on to its room and the web remotes (they show any room). */
   function reportQueue(id: string, raw: unknown) {
     const d = devices.get(id);
     const queue = cleanQueue(raw);
-    if (!d || !queue) return false;
+    const roomId = roomOfDevice.get(id);
+    if (!d || !queue || !roomId) return false;
     d.queue = queue;
-    broadcast({ t: 'queue', from: id, queue }, id);
+    broadcastRoom(roomId, { t: 'queue', from: id, queue }, id);
     events.emit('change', 'queue');
     return true;
   }
@@ -528,6 +608,8 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     }
     clearFollowers(roomId);
     if (pending) clearTimeout(pending.timer);
+    endStarting(); // a new switch replaces one whose target still loads
+    endCastRetry();
     const prevId = playingId && playingId !== toId ? playingId : null;
     // The playback that moves: the old device's room, else the target's own.
     const moving = () => (prevId ? roomStateOf(prevId) : roomStateOf(toId)).lastState;
@@ -553,11 +635,18 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       roomStateOf(toId).activeId = t.castFrom ? null : toId;
       if (!t.castFrom) lastStartedRoom = roomOfDevice.get(toId) ?? lastStartedRoom;
       lastTakeover = { to: toId, by: byId };
-      send(t.ws, {
+      endStarting();
+      // Until the target reports playing (or the window ends), a newer Play elsewhere overrules it.
+      const timer = setTimeout(() => { if (starting?.to === toId) starting = null; }, yieldTimeoutMs);
+      timer.unref(); // only a window, nothing to wait for on shutdown
+      starting = { to: toId, by: byId, overruled: false, timer };
+      const takeover = () => ({
         t: 'takeover', from: byId, state, fresh,
         ageMs: state ? Date.now() - state.ts : 0,
         server: (sourceId && devices.get(sourceId)?.server) ?? [], // lets the target double-check
       });
+      send(t.ws, takeover());
+      if (t.castFrom) retryCast(toId, () => send(devices.get(toId)!.ws, takeover()));
       announceDevices();
     };
     // No answer in time (an app that does not know `yield`, or one that hangs): the user asked for the
@@ -590,12 +679,42 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     else pending.abort(typeof reason === 'string' ? reason : 'queue_save_failed');
   };
 
+  /**
+   * A Cast receiver that has not reported playing within castRetryMs gets the same takeover once more. Not when its
+   * switch is over: a newer switch or Play (also on the casting phone), the receiver said it failed, or it left.
+   * Without playing within castRetryMs of the second takeover it no longer counts as connecting.
+   */
+  function retryCast(id: string, again: () => void) {
+    endCastRetry();
+    const later = (run: () => void) => {
+      const timer = setTimeout(run, castRetryMs);
+      timer.unref(); // nothing to wait for on shutdown
+      return timer;
+    };
+    const giveUp = () => {
+      castRetry = null;
+      announceDevices();
+    };
+    castRetry = {
+      to: id,
+      timer: later(() => {
+        const over = !devices.has(id) || lastTakeover?.to !== id || !!roomStateOf(id).activeId;
+        if (over || (starting?.to === id && starting.overruled)) return giveUp();
+        again();
+        castRetry = { to: id, timer: later(giveUp) };
+      }),
+    };
+  }
+
   /** The target could not load the queue it was handed: nobody plays, tell whoever asked. */
+
   function takeoverFailed(id: string, reason: unknown) {
     const last = lastTakeover;
     if (last?.to !== id) return;
     const { by } = last;
     lastTakeover = null;
+    if (starting?.to === id) endStarting();
+    if (castRetry?.to === id) endCastRetry();
     const r = roomStateOf(id);
     if (r.activeId === id) r.activeId = null;
     announceDevices();

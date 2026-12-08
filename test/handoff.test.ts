@@ -16,8 +16,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const YIELD_MS = 60;
 
 /** A hub with a web remote, a desktop and an Android phone (both group-capable), a Cast receiver and a TV. */
-function setup() {
-  const hub = createHub({ yieldTimeoutMs: YIELD_MS });
+function setup(options: { castRetryMs?: number } = {}) {
+  const hub = createHub({ yieldTimeoutMs: YIELD_MS, ...options });
   const ws = { web: socket(), pc: socket(), android: socket(), cast: socket(), tv: socket() };
   hub.join('web', { ws: ws.web, name: 'Browser', kind: 'web', server: [] });
   hub.join('pc', { ws: ws.pc, name: 'PC', kind: 'desktop', server: [], groupCapable: true });
@@ -202,6 +202,53 @@ for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'a
   const listed = ws.web.inbox.slice(0, failedAt).reverse().find((m) => m.t === 'devices');
   assert.equal(listed?.devices.find((d: any) => d.active)?.id, 'android');
 }
+// Play on a third device after the target was handed the queue, while it still loads: the newest Play wins too
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.yielded('pc', true);
+  assert.ok(last(ws.tv, 'takeover'), 'the TV is handed the queue and starts loading');
+  ws.android.inbox.length = 0;
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true }); // Play pressed on Android
+  assert.ok(pausedByHub(ws.tv), 'the TV is told to pause');
+  assert.equal(last(ws.web, 'transfer-failed')?.reason, 'started_elsewhere', 'the web page learns why');
+  ws.tv.inbox.length = 0;
+  hub.reportState('tv', { trackId: 't1', positionSec: 10, playing: true }); // the TV has loaded and starts anyway
+  assert.ok(dev('android').active && !dev('tv').active, 'Android stays the active device');
+  assert.equal(last(ws.android, 'command'), undefined, 'nobody pauses Android');
+  assert.ok(pausedByHub(ws.tv), 'the TV is told again to pause');
+  assert.equal(last(ws.web, 'state')?.state.trackId, 't9', "the web page keeps showing Android's track");
+  // a Play the user presses on the TV later is a new one and wins as always
+  hub.reportState('tv', { trackId: 't1', positionSec: 12, playing: true });
+  assert.ok(dev('tv').active, 'a later Play on the TV makes it active');
+  assert.ok(pausedByHub(ws.android), 'and pauses Android');
+}
+// the target that obeyed the pause does not stay blocked: once the switch window is over, its Play counts
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.yielded('pc', true);
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true });
+  await wait(YIELD_MS + 30);
+  hub.reportState('tv', { trackId: 't1', positionSec: 10, playing: true });
+  assert.ok(dev('tv').active, 'the TV plays');
+  assert.ok(pausedByHub(ws.android), 'Android is told to pause');
+}
+// a normal switch: the target's first Play after the takeover makes it active, a third device's later Play wins
+{
+  const { hub, ws, play, tap, dev } = setup();
+  play('pc');
+  tap('tv');
+  hub.yielded('pc', true);
+  hub.reportState('tv', { trackId: 't1', positionSec: 10, playing: true });
+  assert.ok(dev('tv').active, 'the TV took over');
+  assert.equal(last(ws.web, 'transfer-failed'), undefined);
+  hub.reportState('android', { trackId: 't9', positionSec: 0, playing: true });
+  assert.ok(dev('android').active && pausedByHub(ws.tv), 'Android wins, the TV is paused');
+  assert.equal(last(ws.web, 'transfer-failed'), undefined, 'no switch was cancelled');
+}
 // while it is asked to yield, the old device still reports that it plays: the switch goes ahead
 {
   const { hub, ws, play, tap, dev } = setup();
@@ -212,6 +259,86 @@ for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'a
   assert.ok(last(ws.tv, 'takeover'), 'the TV takes over');
   assert.equal(last(ws.web, 'transfer-failed'), undefined);
   assert.ok(dev('tv').active);
+}
+
+// ---- Cast: a receiver whose route dropped gets the takeover once more (docs/PROTOCOL.md, "Cast receivers") ----
+{
+  const RETRY_MS = 40;
+  const takeovers = (s: FakeSocket) => s.inbox.filter((m) => m.t === 'takeover');
+  /** The PC plays; a tap moves playback to the Cast receiver, the PC hands over at once. */
+  const toCast = () => {
+    const env = setup({ castRetryMs: RETRY_MS });
+    env.play('pc');
+    env.tap('cast');
+    env.hub.yielded('pc', true);
+    assert.equal(takeovers(env.ws.cast).length, 1, 'the receiver is handed the queue');
+    return env;
+  };
+
+  {
+    const { ws } = toCast();
+    await wait(RETRY_MS + 30);
+    const [first, again] = takeovers(ws.cast);
+    assert.ok(again, 'no "playing" from the receiver in time: the same takeover once more');
+    assert.deepEqual(again.state, first.state, 'the same queue and position');
+    assert.equal(again.from, first.from);
+    await wait(RETRY_MS * 2 + 30);
+    assert.equal(takeovers(ws.cast).length, 2, 'once only');
+  }
+  {
+    // While the hub waits for the receiver to start it connects, through both tries; then it no longer does.
+    const { ws, dev } = toCast();
+    assert.equal(dev('cast').connecting, true, 'connecting after the takeover');
+    assert.equal(last(ws.web, 'devices')?.devices.find((d: { id: string }) => d.id === 'cast')?.connecting, true);
+    await wait(RETRY_MS + 20);
+    assert.equal(takeovers(ws.cast).length, 2);
+    assert.equal(dev('cast').connecting, true, 'still connecting on the second try');
+    await wait(RETRY_MS + 20);
+    assert.equal(dev('cast').connecting, undefined, 'the second try did not start either: no longer connecting');
+    assert.equal(last(ws.web, 'devices')?.devices.find((d: { id: string }) => d.id === 'cast')?.connecting, undefined);
+  }
+  {
+    const { dev, play } = toCast();
+    play('cast');
+    assert.equal(dev('cast').connecting, undefined, 'it plays: no longer connecting');
+  }
+  {
+    const { dev, play } = toCast();
+    play('android');
+    assert.equal(dev('cast').connecting, undefined, 'a newer Play in the room ends the switch at once');
+  }
+  {
+    const { ws, play } = toCast();
+    play('cast');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'the receiver plays: no second takeover');
+  }
+  {
+    const { ws, play } = toCast();
+    play('android');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'a newer Play elsewhere (also the casting phone): no second takeover');
+  }
+  {
+    const { ws, tap } = toCast();
+    tap('tv');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'a newer switch: no second takeover');
+  }
+  {
+    const { hub, ws } = toCast();
+    hub.takeoverFailed('cast', 'queue_unavailable');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'the receiver said it failed: no second takeover');
+  }
+  {
+    const { hub, ws, play, tap } = setup({ castRetryMs: RETRY_MS });
+    play('pc');
+    tap('tv');
+    hub.yielded('pc', true);
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.tv).length, 1, 'only Cast receivers get a second takeover');
+  }
 }
 
 console.log('handoff tests passed');

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { hub } from '../../hub/HubConnection.ts';
 import type { Device } from '../../types.ts';
+import { DeviceLabel } from './DeviceLabel.tsx';
 import { OutputIcon } from './OutputIcon.tsx';
 
 interface Props {
@@ -22,10 +23,7 @@ export function OtherRoomTile({ device, room, nowPlaying }: Props) {
     <div className="device-output">
       <button className="dev" type="button" aria-describedby={hintId} onClick={() => hub.showRoom(room)}>
         <OutputIcon device={device} />
-        <span className="label">
-          <span className="name">{device.name}</span>
-          {nowPlaying && <span className="playing-there">{nowPlaying}</span>}
-        </span>
+        <DeviceLabel device={device} line={nowPlaying} />
         <span id={hintId} hidden>
           {t('devices.room.tapShows')}
         </span>
