@@ -6,6 +6,7 @@ import { inRoom, shownRoom } from '../../rooms/shownRoom.ts';
 import { useHubStore } from '../../store/useHubStore.ts';
 import type { Device } from '../../types.ts';
 import { joinMeta } from '../../utils/joinMeta.ts';
+import { CastGroup } from './CastGroup.tsx';
 import { DeviceTile } from './DeviceTile.tsx';
 import { OtherRoomTile } from './OtherRoomTile.tsx';
 import { RoomGroup } from './RoomGroup.tsx';
@@ -68,6 +69,17 @@ export function DevicesCard() {
       <OtherRoomTile key={d.id} device={d} room={d.room} nowPlaying={d.active ? playingThere(d.room) : undefined} />
     );
 
+  /** The apps first, then the Cast receivers phones announce, in a group of their own. */
+  const list = (ds: Device[], castLevel: 3 | 4) => {
+    const casts = ds.filter((d) => d.castFrom);
+    return (
+      <>
+        <div className="device-list">{ds.filter((d) => !d.castFrom).map(tile)}</div>
+        {casts.length > 0 && <CastGroup level={castLevel}>{casts.map(tile)}</CastGroup>}
+      </>
+    );
+  };
+
   const name = (id?: string) => devices.find((d) => d.id === id)?.name ?? t('devices.unknown');
   const reasonKey = error ? REASONS[error.reason] : undefined;
 
@@ -79,12 +91,15 @@ export function DevicesCard() {
         <div id="devices" className="rooms">
           {rooms.map((r) => (
             <RoomGroup key={r.id} room={r} shown={r.id === shown}>
-              {devices.filter((d) => d.room === r.id).map(tile)}
+              {list(
+                devices.filter((d) => d.room === r.id),
+                4,
+              )}
             </RoomGroup>
           ))}
         </div>
       ) : (
-        <div id="devices">{devices.map(tile)}</div>
+        <div id="devices">{list(devices, 3)}</div>
       )}
       <div className="sub gap-top-sm">{devices.length ? '' : t('devices.none')}</div>
       <div role="status">
