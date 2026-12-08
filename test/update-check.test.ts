@@ -14,6 +14,7 @@ import {
   RELEASES_URL,
   type UpdateInfo,
 } from '../server/updateCheck.ts';
+import { runningVersion } from '../server/version.ts';
 
 type Msg = { t: string; [k: string]: any };
 type FakeSocket = WebSocket & { inbox: Msg[] };
@@ -33,6 +34,17 @@ assert.ok(isNewer('0.5.0', '0.5.0-rc.2'), 'the final version is newer than its r
 assert.ok(!isNewer('0.4.3', '0.5.0-rc.2'));
 assert.ok(!isNewer('latest', '0.4.3'), 'anything else is not a version');
 assert.ok(!isNewer('0.5', '0.4.3'));
+
+// ---- the hub's own version ----
+// The image of a release candidate is built from a tag whose package.json has the final version.
+assert.equal(runningVersion('v0.5.0-rc.1', '0.5.0'), '0.5.0-rc.1', "a candidate's image knows it is one");
+assert.equal(runningVersion('v0.5.0', '0.5.0'), '0.5.0');
+assert.equal(runningVersion('0.5.0-rc.2', '0.5.0'), '0.5.0-rc.2', 'with or without v');
+assert.equal(runningVersion(undefined, '0.5.0'), '0.5.0', 'outside the image: package.json');
+assert.equal(runningVersion('', '0.5.0'), '0.5.0');
+assert.equal(runningVersion('v0.4.3', '0.5.0'), '0.5.0', 'a tag of another version is ignored');
+assert.equal(runningVersion('main', '0.5.0'), '0.5.0', 'anything else is ignored');
+assert.ok(isNewer('0.5.0', runningVersion('v0.5.0-rc.1', '0.5.0')), 'a candidate hub sees the final version');
 
 // ---- the lookup ----
 interface Call { url: string; headers: Record<string, string> }

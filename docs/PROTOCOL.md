@@ -99,7 +99,7 @@ Test value (the token of the [server key test vector](#server-keys), `0123456789
 The hub looks up the newest released version of itself on GitHub (`GET https://api.github.com/repos/Psysonic/psysonic-hub/releases/latest`, which leaves out release candidates and drafts) about a minute after it starts and then once a day. It never updates itself.
 
 - When that version is higher than the hub's own, web remotes get `update` `{ version, current, url }`: `version` is the new version (`"0.5.0"`), `current` the hub's own, `url` the release notes on GitHub. It comes in `welcome` and, when the hub finds it while the page is open, as an `update` message. Players do not get it.
-- Versions compare as `MAJOR.MINOR.PATCH` (`0.10.0` is higher than `0.9.9`). A hub that runs a release candidate counts the final version of it as newer (`0.5.0` over `0.5.0-rc.2`).
+- Versions compare as `MAJOR.MINOR.PATCH` (`0.10.0` is higher than `0.9.9`). A hub that runs a release candidate counts the final version of it as newer (`0.5.0` over `0.5.0-rc.2`). The image of a release candidate knows it is one: its version, also in `GET /health` and the page's footer, is the candidate's (`0.5.0-rc.2`), not the final version its `package.json` already has.
 - No answer, an error or a version that is not higher: no `update`, and the next look the following day. The notice stays until the hub runs the new version; it cannot be dismissed, because the hub and the apps work best on the same version.
 - `HUB_UPDATE_CHECK=off` switches the lookup off: the hub then makes no request to GitHub at all. `GET /health` never says whether an update exists.
 
