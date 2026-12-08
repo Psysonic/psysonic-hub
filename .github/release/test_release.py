@@ -136,6 +136,28 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn("psysonic-hub:1.2.0-rc.1`", text)
         self.assertNotIn("{", text)
 
+    # 1.3.0 is being tried as a candidate; 1.2.0 is the last release.
+    NEXT_MINOR = MAIN.replace("## [1.2.0]", "## [1.3.0] - 2026-02-01\n\n### Fixed\n\n- fix\n\n## [1.2.0]")
+
+    def test_candidate_of_a_new_minor_names_the_tag_of_the_last_release_as_the_way_back(self):
+        # The X.Y tag of a candidate's own version only exists once that version is released.
+        shipped = (HERE / "downloads-rc.md").read_text(encoding="utf-8")
+        text = release_notes.notes(self.NEXT_MINOR, "1.3.0", "", tag="v1.3.0-rc.1", rc_downloads=shipped)
+        self.assertIn("psysonic-hub:1.3.0-rc.1`", text)
+        self.assertIn("`1.2`", text)
+        self.assertNotIn("`1.3`", text)
+        self.assertNotIn("{", text)
+
+    def test_previous_release(self):
+        self.assertEqual(release_notes.previous_release(self.NEXT_MINOR, "1.3.0"), "1.2.0")
+        patch = MAIN.replace("## [1.2.0]", "## [1.2.1] - 2026-02-01\n\n- fix\n\n## [1.2.0]")
+        self.assertEqual(release_notes.previous_release(patch, "1.2.1"), "1.2.0")
+        self.assertIsNone(release_notes.previous_release(MAIN, "1.2.0"))
+
+    def test_first_candidate_ever_points_back_to_latest(self):
+        text = release_notes.notes(MAIN, "1.2.0", "", tag="v1.2.0-rc.1", rc_downloads="back to `{previous_minor}`")
+        self.assertEqual(text, "## Added\n\n- new\n\nback to `latest`")
+
 
 class CheckChangelogTests(unittest.TestCase):
     def test_new_entry_under_unreleased_counts(self):

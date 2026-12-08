@@ -21,6 +21,9 @@ COPY --from=web /app/web/dist ./web/dist
 RUN mkdir -p /data && chown node:node /data
 ENV HUB_DATA_DIR=/data
 USER node
+# The release tag (vX.Y.Z or vX.Y.Z-rc.N), set by the release workflow: the hub reports a release candidate as one.
+ARG HUB_IMAGE_VERSION=
+ENV HUB_IMAGE_VERSION=${HUB_IMAGE_VERSION}
 EXPOSE 5533
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
   CMD wget -qO- "http://127.0.0.1:${PORT:-5533}/health" || exit 1
