@@ -49,6 +49,7 @@
   "devices.cast.title": "Cast",
   "devices.cast.hint": "via en telefon eller et nettbrett",
   "devices.cast.via": "via {{name}}",
+  "devices.cast.connecting": "Kobler til via {{name}} …",
   "queue.title": "Neste",
   "queue.more": "{{count}} til i køen",
   "queue.move": "Dra for å endre rekkefølge",

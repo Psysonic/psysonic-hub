@@ -49,6 +49,7 @@
   "devices.cast.title": "Предаване",
   "devices.cast.hint": "чрез телефон или таблет",
   "devices.cast.via": "чрез {{name}}",
+  "devices.cast.connecting": "Свързване чрез {{name}} …",
   "queue.title": "Следва",
   "queue.more": "Още {{count}} в опашката",
   "queue.move": "Плъзнете, за да пренаредите",

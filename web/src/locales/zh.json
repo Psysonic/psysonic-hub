@@ -49,6 +49,7 @@
   "devices.cast.title": "投放",
   "devices.cast.hint": "通过手机或平板",
   "devices.cast.via": "通过 {{name}}",
+  "devices.cast.connecting": "正在通过 {{name}} 连接 …",
   "queue.title": "即将播放",
   "queue.more": "队列中还有 {{count}} 首",
   "queue.move": "拖动以重新排序",

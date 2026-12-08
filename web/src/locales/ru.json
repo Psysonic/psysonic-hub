@@ -49,6 +49,7 @@
   "devices.cast.title": "Трансляция",
   "devices.cast.hint": "через телефон или планшет",
   "devices.cast.via": "через {{name}}",
+  "devices.cast.connecting": "Подключение через {{name}} …",
   "queue.title": "Далее",
   "queue.more": "Ещё в очереди: {{count}}",
   "queue.move": "Перетащите, чтобы изменить порядок",

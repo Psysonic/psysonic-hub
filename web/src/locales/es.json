@@ -50,6 +50,7 @@
   "devices.cast.title": "Transmitir",
   "devices.cast.hint": "a través de un móvil o una tableta",
   "devices.cast.via": "a través de {{name}}",
+  "devices.cast.connecting": "Conectando a través de {{name}} …",
   "queue.title": "A continuación",
   "queue.more": "{{count}} más en la cola",
   "queue.move": "Arrastrar para reordenar",

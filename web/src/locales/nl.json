@@ -49,6 +49,7 @@
   "devices.cast.title": "Casten",
   "devices.cast.hint": "via een telefoon of tablet",
   "devices.cast.via": "via {{name}}",
+  "devices.cast.connecting": "Verbinden via {{name}} …",
   "queue.title": "Hierna",
   "queue.more": "Nog {{count}} in de wachtrij",
   "queue.move": "Sleep om te herschikken",

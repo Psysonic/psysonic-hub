@@ -16,8 +16,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const YIELD_MS = 60;
 
 /** A hub with a web remote, a desktop and an Android phone (both group-capable), a Cast receiver and a TV. */
-function setup() {
-  const hub = createHub({ yieldTimeoutMs: YIELD_MS });
+function setup(options: { castRetryMs?: number } = {}) {
+  const hub = createHub({ yieldTimeoutMs: YIELD_MS, ...options });
   const ws = { web: socket(), pc: socket(), android: socket(), cast: socket(), tv: socket() };
   hub.join('web', { ws: ws.web, name: 'Browser', kind: 'web', server: [] });
   hub.join('pc', { ws: ws.pc, name: 'PC', kind: 'desktop', server: [], groupCapable: true });
@@ -259,6 +259,86 @@ for (const [a, b] of [['tv', 'pc'], ['android', 'tv'], ['cast', 'tv'], ['tv', 'a
   assert.ok(last(ws.tv, 'takeover'), 'the TV takes over');
   assert.equal(last(ws.web, 'transfer-failed'), undefined);
   assert.ok(dev('tv').active);
+}
+
+// ---- Cast: a receiver whose route dropped gets the takeover once more (docs/PROTOCOL.md, "Cast receivers") ----
+{
+  const RETRY_MS = 40;
+  const takeovers = (s: FakeSocket) => s.inbox.filter((m) => m.t === 'takeover');
+  /** The PC plays; a tap moves playback to the Cast receiver, the PC hands over at once. */
+  const toCast = () => {
+    const env = setup({ castRetryMs: RETRY_MS });
+    env.play('pc');
+    env.tap('cast');
+    env.hub.yielded('pc', true);
+    assert.equal(takeovers(env.ws.cast).length, 1, 'the receiver is handed the queue');
+    return env;
+  };
+
+  {
+    const { ws } = toCast();
+    await wait(RETRY_MS + 30);
+    const [first, again] = takeovers(ws.cast);
+    assert.ok(again, 'no "playing" from the receiver in time: the same takeover once more');
+    assert.deepEqual(again.state, first.state, 'the same queue and position');
+    assert.equal(again.from, first.from);
+    await wait(RETRY_MS * 2 + 30);
+    assert.equal(takeovers(ws.cast).length, 2, 'once only');
+  }
+  {
+    // While the hub waits for the receiver to start it connects, through both tries; then it no longer does.
+    const { ws, dev } = toCast();
+    assert.equal(dev('cast').connecting, true, 'connecting after the takeover');
+    assert.equal(last(ws.web, 'devices')?.devices.find((d: { id: string }) => d.id === 'cast')?.connecting, true);
+    await wait(RETRY_MS + 20);
+    assert.equal(takeovers(ws.cast).length, 2);
+    assert.equal(dev('cast').connecting, true, 'still connecting on the second try');
+    await wait(RETRY_MS + 20);
+    assert.equal(dev('cast').connecting, undefined, 'the second try did not start either: no longer connecting');
+    assert.equal(last(ws.web, 'devices')?.devices.find((d: { id: string }) => d.id === 'cast')?.connecting, undefined);
+  }
+  {
+    const { dev, play } = toCast();
+    play('cast');
+    assert.equal(dev('cast').connecting, undefined, 'it plays: no longer connecting');
+  }
+  {
+    const { dev, play } = toCast();
+    play('android');
+    assert.equal(dev('cast').connecting, undefined, 'a newer Play in the room ends the switch at once');
+  }
+  {
+    const { ws, play } = toCast();
+    play('cast');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'the receiver plays: no second takeover');
+  }
+  {
+    const { ws, play } = toCast();
+    play('android');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'a newer Play elsewhere (also the casting phone): no second takeover');
+  }
+  {
+    const { ws, tap } = toCast();
+    tap('tv');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'a newer switch: no second takeover');
+  }
+  {
+    const { hub, ws } = toCast();
+    hub.takeoverFailed('cast', 'queue_unavailable');
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.cast).length, 1, 'the receiver said it failed: no second takeover');
+  }
+  {
+    const { hub, ws, play, tap } = setup({ castRetryMs: RETRY_MS });
+    play('pc');
+    tap('tv');
+    hub.yielded('pc', true);
+    await wait(RETRY_MS + 30);
+    assert.equal(takeovers(ws.tv).length, 1, 'only Cast receivers get a second takeover');
+  }
 }
 
 console.log('handoff tests passed');
