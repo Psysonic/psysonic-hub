@@ -42,7 +42,17 @@ interface PendingTransfer {
   abort: (reason: string, resume?: boolean) => void;
 }
 export interface ApiResult { status: number; [key: string]: unknown }
-export interface HubOptions { dataDir?: string; maxDevices?: number; serverCheck?: boolean; yieldTimeoutMs?: number }
+export interface HubOptions {
+  dataDir?: string;
+  maxDevices?: number;
+  serverCheck?: boolean;
+  yieldTimeoutMs?: number;
+  /** How long a Cast receiver may take to report playing before it gets its takeover once more (docs/PROTOCOL.md). */
+  castRetryMs?: number;
+}
+
+/** Measured: a Cast receiver reports playing 2.6 to 4 s after its takeover; the app gives up after 20 s. */
+export const CAST_RETRY_MS = 8000;
 
 /** Drops keys whose value is undefined, so they are never stored or relayed. */
 export function dropUndefined<T extends object>(o: T): T {
@@ -79,7 +89,13 @@ const serversMatch = (a: string[] | undefined, b: string[] | undefined) => !a?.l
 
 const ACTIONS = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'volume', 'shuffle', 'repeat']);
 
-export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, yieldTimeoutMs = 10_000 }: HubOptions = {}) {
+export function createHub({
+  dataDir = '',
+  maxDevices = 16,
+  serverCheck = true,
+  yieldTimeoutMs = 10_000,
+  castRetryMs = CAST_RETRY_MS,
+}: HubOptions = {}) {
   /** 'change' events: 'devices' | 'state' | 'cover' | 'config' (used by the SSE stream). */
   const events = new EventEmitter();
   events.setMaxListeners(100);
@@ -91,6 +107,16 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
   let lastTakeover: { to: string; by: string } | null = null; // the transfer that was just handed to a device
   /** A target that was handed the queue and has not reported playing yet (it loads): see supersedeTransfer. */
   let starting: { to: string; by: string; overruled: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  /**
+   * A Cast receiver that was handed the queue and has not reported playing yet: it connects (`connecting` in the
+   * device list). Right after the phone selects the receiver, Android can lose it for a moment and fall back to the
+   * phone, which ends the cast; the same takeover a little later usually works.
+   */
+  let castRetry: { to: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  const endCastRetry = () => {
+    if (castRetry) clearTimeout(castRetry.timer);
+    castRetry = null;
+  };
   const endStarting = () => {
     if (starting) clearTimeout(starting.timer);
     starting = null;
@@ -277,6 +303,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       return {
         id, name: d.name, kind: d.kind, active: shown && activeOf(id) === id, follower: shown && followers.has(id),
         groupCapable: capable.has(id), castFrom: d.castFrom, fixedVolume: volumeLocked(d) || undefined, server: d.server, room,
+        connecting: castRetry?.to === id || undefined,
       };
     });
   };
@@ -393,6 +420,8 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     const playing = !!state.playing;
     const dev = devices.get(id);
     if (dev) dev.state = { ...state, ts: Date.now() };
+    // The receiver plays, or a newer Play in its room ends its switch: it no longer connects.
+    if (playing && castRetry && roomOfDevice.get(castRetry.to) === roomId) endCastRetry();
     if (playing && starting?.to === id) {
       const { overruled } = starting;
       endStarting();
@@ -580,6 +609,7 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     clearFollowers(roomId);
     if (pending) clearTimeout(pending.timer);
     endStarting(); // a new switch replaces one whose target still loads
+    endCastRetry();
     const prevId = playingId && playingId !== toId ? playingId : null;
     // The playback that moves: the old device's room, else the target's own.
     const moving = () => (prevId ? roomStateOf(prevId) : roomStateOf(toId)).lastState;
@@ -610,11 +640,13 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
       const timer = setTimeout(() => { if (starting?.to === toId) starting = null; }, yieldTimeoutMs);
       timer.unref(); // only a window, nothing to wait for on shutdown
       starting = { to: toId, by: byId, overruled: false, timer };
-      send(t.ws, {
+      const takeover = () => ({
         t: 'takeover', from: byId, state, fresh,
         ageMs: state ? Date.now() - state.ts : 0,
         server: (sourceId && devices.get(sourceId)?.server) ?? [], // lets the target double-check
       });
+      send(t.ws, takeover());
+      if (t.castFrom) retryCast(toId, () => send(devices.get(toId)!.ws, takeover()));
       announceDevices();
     };
     // No answer in time (an app that does not know `yield`, or one that hangs): the user asked for the
@@ -647,13 +679,42 @@ export function createHub({ dataDir = '', maxDevices = 16, serverCheck = true, y
     else pending.abort(typeof reason === 'string' ? reason : 'queue_save_failed');
   };
 
+  /**
+   * A Cast receiver that has not reported playing within castRetryMs gets the same takeover once more. Not when its
+   * switch is over: a newer switch or Play (also on the casting phone), the receiver said it failed, or it left.
+   * Without playing within castRetryMs of the second takeover it no longer counts as connecting.
+   */
+  function retryCast(id: string, again: () => void) {
+    endCastRetry();
+    const later = (run: () => void) => {
+      const timer = setTimeout(run, castRetryMs);
+      timer.unref(); // nothing to wait for on shutdown
+      return timer;
+    };
+    const giveUp = () => {
+      castRetry = null;
+      announceDevices();
+    };
+    castRetry = {
+      to: id,
+      timer: later(() => {
+        const over = !devices.has(id) || lastTakeover?.to !== id || !!roomStateOf(id).activeId;
+        if (over || (starting?.to === id && starting.overruled)) return giveUp();
+        again();
+        castRetry = { to: id, timer: later(giveUp) };
+      }),
+    };
+  }
+
   /** The target could not load the queue it was handed: nobody plays, tell whoever asked. */
+
   function takeoverFailed(id: string, reason: unknown) {
     const last = lastTakeover;
     if (last?.to !== id) return;
     const { by } = last;
     lastTakeover = null;
     if (starting?.to === id) endStarting();
+    if (castRetry?.to === id) endCastRetry();
     const r = roomStateOf(id);
     if (r.activeId === id) r.activeId = null;
     announceDevices();

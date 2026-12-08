@@ -49,6 +49,7 @@
   "devices.cast.title": "キャスト",
   "devices.cast.hint": "スマートフォンまたはタブレット経由",
   "devices.cast.via": "{{name}} 経由",
+  "devices.cast.connecting": "{{name}} 経由で接続中 …",
   "queue.title": "次に再生",
   "queue.more": "キューにあと {{count}} 曲",
   "queue.move": "ドラッグして並べ替え",

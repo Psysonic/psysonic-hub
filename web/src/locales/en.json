@@ -49,6 +49,7 @@
   "devices.cast.title": "Cast",
   "devices.cast.hint": "through a phone or tablet",
   "devices.cast.via": "via {{name}}",
+  "devices.cast.connecting": "Connecting via {{name}} …",
   "queue.title": "Up next",
   "queue.more": "{{count}} more in the queue",
   "queue.move": "Drag to reorder",

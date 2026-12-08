@@ -100,6 +100,14 @@ it('shows no Cast group when no phone announces a receiver', () => {
   expect(castGroup(container)).toBeUndefined();
 });
 
+it('says while a receiver connects, through the phone it casts through, instead of the plain line', () => {
+  useHubStore.setState({ devices: [pc(), cast({ connecting: true })] });
+  const { container } = render(<DevicesCard />);
+  const group = castGroup(container);
+  expect(group?.textContent).toContain('devices.cast.connecting');
+  expect(group?.textContent).not.toContain('devices.cast.via');
+});
+
 it('says that the playing receiver plays, in its own row', () => {
   useHubStore.setState({ devices: [pc({ active: false }), cast({ active: true })] });
   const { container } = render(<DevicesCard />);

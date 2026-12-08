@@ -49,6 +49,7 @@
   "devices.cast.title": "Átküldés",
   "devices.cast.hint": "telefonon vagy táblagépen keresztül",
   "devices.cast.via": "{{name}} eszközön keresztül",
+  "devices.cast.connecting": "Csatlakozás {{name}} eszközön keresztül …",
   "queue.title": "Következik",
   "queue.more": "Még {{count}} a sorban",
   "queue.move": "Húzd az átrendezéshez",

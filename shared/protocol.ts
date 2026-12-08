@@ -16,6 +16,8 @@ export interface Device {
   castFrom?: string;
   /** Volume is set on the device itself (phones, TVs): the hub drops volume commands to it. */
   fixedVolume?: boolean;
+  /** A Cast receiver that was handed the queue and has not reported playing yet (docs/PROTOCOL.md). */
+  connecting?: boolean;
   server: string[];
   /** The device's room (one per music server + account); players only. */
   room?: string;

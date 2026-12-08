@@ -49,6 +49,7 @@
   "devices.cast.title": "Cast",
   "devices.cast.hint": "über ein Handy oder Tablet",
   "devices.cast.via": "über {{name}}",
+  "devices.cast.connecting": "Verbinde über {{name}} …",
   "queue.title": "Als Nächstes",
   "queue.more": "{{count}} weitere in der Warteschlange",
   "queue.move": "Ziehen zum Verschieben",

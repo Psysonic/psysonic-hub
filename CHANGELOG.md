@@ -30,6 +30,7 @@ Every version has its own section. The section of a version becomes the text of 
 - Play pressed on a device while the device you moved playback to is still loading also wins now. Before, the loading device started anyway a moment later and paused the one you pressed Play on.
 - A device that switches to a music server without a name is grouped under "Music server" in Play On. Before, its group kept the name of the server it came from.
 - An app on one music server no longer shows the queue or the playing device of another music server on the same hub. Apps learn the active device and the queues of their own server only; the web page still shows every server.
+- Moving playback to a Cast receiver works more often: when the receiver does not start within 8 seconds, the hub asks the phone once more. Before, the switch failed when Android briefly lost the receiver right after the phone selected it, and the app noticed only after 20 seconds. While the receiver starts, Play On says "Connecting via" the phone instead of only "via".
 
 ## [0.4.3] - 2026-12-06
 

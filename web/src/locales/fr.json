@@ -49,6 +49,7 @@
   "devices.cast.title": "Caster",
   "devices.cast.hint": "via un téléphone ou une tablette",
   "devices.cast.via": "via {{name}}",
+  "devices.cast.connecting": "Connexion via {{name}} …",
   "queue.title": "À suivre",
   "queue.more": "{{count}} de plus dans la file",
   "queue.move": "Glisser pour réorganiser",
