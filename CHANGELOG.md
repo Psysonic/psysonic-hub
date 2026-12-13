@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- Updated dependencies: ws 8.23.1, i18next 27.2.11, prettier 3.10.2, @types/node 26.6.11 and actions/setup-node 7.2.0.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added
