@@ -4,6 +4,12 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- Automations can play or queue a song, album, or playlist on a Psysonic player by library ID through the REST API.
+- The REST device list can include each player's current track, playback position, and volume.
+- Automations can read the Up Next queue and browse or search the music library through the REST API.
+
 ## [0.5.1] - 2026-12-13
 
 ### Changed

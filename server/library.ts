@@ -14,6 +14,7 @@ export interface LibraryHub {
   notify: (id: string, msg: unknown) => void;
   isPlayer: (id: string) => boolean;
   anyPlayer: (room?: string) => string | null;
+  roomPlayer: (room: string) => string | undefined;
   serverKeys: (id: string) => string[];
 }
 
@@ -88,6 +89,16 @@ const artSize = (v: unknown) => {
   return ART_SIZES.find((s) => s >= n) ?? ART_SIZES[ART_SIZES.length - 1];
 };
 
+type BrowseReply = { result: BrowseResult; from: string; error?: never } | { error: string };
+
+interface BrowsePending {
+  from: string | null;
+  rid?: string;
+  to: string;
+  timer: NodeJS.Timeout;
+  done: (reply: BrowseReply) => void;
+}
+
 interface ArtPending {
   key: string;
   to: string;
@@ -98,15 +109,35 @@ interface ArtPending {
 
 export function createLibrary({ hub }: { hub: LibraryHub }) {
   // Keyed by a relay id the hub picks, so two remotes may use the same request ids; each keeps its own `rid`.
-  const browsePending = new Map<string, { from: string; rid: string; to: string; timer: NodeJS.Timeout }>(); // by relay id
+  const browsePending = new Map<string, BrowsePending>();
   const artPending = new Map<string, ArtPending>(); // by rid
   const artByKey = new Map<string, string>(); // key -> rid of the request in flight
   const artCache = new Map<string, Art>(); // insertion order = least recently used first
   let artBytes = 0;
 
-  const pendingFrom = (from: string) => [...browsePending.values()].filter((p) => p.from === from).length;
+  const pendingFrom = (from: string | null) => [...browsePending.values()].filter((p) => p.from === from).length;
 
   const pendingRid = (from: string, rid: string) => [...browsePending.values()].some((p) => p.from === from && p.rid === rid);
+
+  function relayBrowse(to: string, req: BrowseRequest, from: string | null, done: BrowsePending['done'], rid?: string) {
+    const relayId = crypto.randomBytes(9).toString('base64url');
+    const timer = setTimeout(() => {
+      browsePending.delete(relayId);
+      done({ error: 'timeout' });
+    }, BROWSE_TIMEOUT_MS);
+    browsePending.set(relayId, { from, rid, to, timer, done });
+    hub.notify(to, { t: 'browse', rid: relayId, from: from ?? 'api', req });
+  }
+
+  /** Browse the library of a player in the selected room through the same relay as the web UI. */
+  async function getLibrary(rawReq: unknown, room?: string): Promise<BrowseReply> {
+    const req = cleanBrowseRequest(rawReq);
+    if (!req) return { error: 'bad_request' };
+    const to = room ? hub.roomPlayer(room) : hub.anyPlayer();
+    if (!to) return { error: 'no_player' };
+    if (pendingFrom(null) >= MAX_PENDING_PER_DEVICE) return { error: 'busy' };
+    return new Promise((resolve) => relayBrowse(to, req, null, resolve));
+  }
 
   /** A remote asks `to` (or any player) to look something up. Answers arrive as `browse-result`. */
   function browse(fromId: string, to: string | null, rid: unknown, rawReq: unknown): boolean {
@@ -120,13 +151,7 @@ export function createLibrary({ hub }: { hub: LibraryHub }) {
     const target = to && hub.isPlayer(to) ? to : hub.anyPlayer();
     if (!target) return fail('no_player');
     if (pendingRid(fromId, rid) || pendingFrom(fromId) >= MAX_PENDING_PER_DEVICE) return fail('busy');
-    const relayId = crypto.randomBytes(9).toString('base64url');
-    const timer = setTimeout(() => {
-      browsePending.delete(relayId);
-      fail('timeout');
-    }, BROWSE_TIMEOUT_MS);
-    browsePending.set(relayId, { from: fromId, rid, to: target, timer });
-    hub.notify(target, { t: 'browse', rid: relayId, from: fromId, req });
+    relayBrowse(target, req, fromId, (reply) => hub.notify(fromId, { t: 'browse-result', rid, ...reply }), rid);
     return true;
   }
 
@@ -137,9 +162,9 @@ export function createLibrary({ hub }: { hub: LibraryHub }) {
     clearTimeout(p.timer);
     browsePending.delete(relayId);
     const result = error ? null : cleanBrowseResult(rawResult);
-    hub.notify(p.from, result
-      ? { t: 'browse-result', rid: p.rid, from: id, result }
-      : { t: 'browse-result', rid: p.rid, from: id, error: typeof error === 'string' ? error.slice(0, 40) : 'bad_result' });
+    p.done(result
+      ? { from: id, result }
+      : { error: typeof error === 'string' ? error.slice(0, 40) : 'bad_result' });
     return true;
   }
 
@@ -226,10 +251,10 @@ export function createLibrary({ hub }: { hub: LibraryHub }) {
       if (p.to !== id && p.from !== id) continue;
       clearTimeout(p.timer);
       browsePending.delete(relayId);
-      if (p.to === id) hub.notify(p.from, { t: 'browse-result', rid: p.rid, error: 'player_left' });
+      if (p.to === id) p.done({ error: 'player_left' });
     }
     for (const p of [...artPending.values()]) if (p.to === id) p.done(null);
   }
 
-  return { browse, browseResult, getArt, artReceived, deviceLeft };
+  return { browse, browseResult, getLibrary, getArt, artReceived, deviceLeft };
 }
