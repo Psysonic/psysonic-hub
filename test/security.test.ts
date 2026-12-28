@@ -240,6 +240,19 @@ const send = (ws, m) => ws.send(JSON.stringify(m));
   assert.ok((await fetch(`${base}/`, { headers: https })).headers.get('strict-transport-security'));
   assert.equal((await fetch(`${base}/`)).headers.get('strict-transport-security'), null);
 
+  // Some proxies (Traefik) name the WebSocket scheme on the upgrade request: wss instead of https.
+  const joins = (proto: string, origin = 'https://hub.example.com') => new Promise((resolve) => {
+    const headers = { host: 'hub.example.com', origin, cookie: c, 'x-forwarded-proto': proto };
+    const ws = new WebSocket(`ws://127.0.0.1:${P}/ws`, { headers });
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 1, deviceId: `web-${proto}`, name: 'Web', kind: 'web' })));
+    ws.on('message', () => { resolve('joined'); ws.close(); });
+    ws.on('close', (code) => resolve(code));
+  });
+  assert.equal(await joins('https'), 'joined');
+  assert.equal(await joins('wss'), 'joined', 'wss counts as https');
+  assert.equal(await joins('ws'), 4005, 'a Secure-only cookie is not honoured over plain ws');
+  assert.equal(await joins('wss', 'https://evil.example'), 4005, 'another site stays out');
+
   const plain = await fetch(`${base}/auth/login`, { method: 'POST', headers: JSON_H, body });
   assert.match(plain.headers.get('set-cookie'), /^hub_session=/);
   assert.doesNotMatch(plain.headers.get('set-cookie'), /Secure/);

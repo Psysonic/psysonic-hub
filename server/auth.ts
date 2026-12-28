@@ -49,8 +49,10 @@ export function createAuth(cfg: Config, token: () => string, password: WebPasswo
     return req.socket.remoteAddress || 'unknown';
   };
 
+  // A proxy may name the WebSocket scheme on the upgrade request (Traefik sends wss): encrypted just the same.
   const isSecure = (req: IncomingMessage): boolean =>
-    Boolean((req.socket as TLSSocket).encrypted) || (cfg.trustProxy && req.headers['x-forwarded-proto'] === 'https');
+    Boolean((req.socket as TLSSocket).encrypted)
+    || (cfg.trustProxy && ['https', 'wss'].includes(String(req.headers['x-forwarded-proto'])));
 
   const cookieName = (req: IncomingMessage) => (isSecure(req) ? COOKIE_SECURE : COOKIE);
 
