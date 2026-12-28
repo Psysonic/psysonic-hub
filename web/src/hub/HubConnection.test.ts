@@ -80,6 +80,23 @@ describe('HubConnection', () => {
     expect(FakeSocket.all).toHaveLength(3);
   });
 
+  it('two tabs of one browser are two remotes, and each keeps its id when it reconnects', () => {
+    const [first, second] = [new HubConnection(), new HubConnection()];
+    first.connect();
+    second.connect();
+    const [a, b] = FakeSocket.all;
+    a.open();
+    b.open();
+    const idOf = (ws: FakeSocket) => (ws.sent[0] as { deviceId: string }).deviceId;
+    expect(idOf(a)).toMatch(/^[\w-]{4,64}$/);
+    expect(idOf(b)).not.toBe(idOf(a)); // the hub closes the older connection of an id
+
+    a.drop(1006);
+    vi.advanceTimersByTime(1000);
+    FakeSocket.all[2].open();
+    expect(idOf(FakeSocket.all[2])).toBe(idOf(a));
+  });
+
   it('stops retrying when its address is locked out or has too many connections', () => {
     for (const [code, status] of [
       [4011, 'lockedOut'],

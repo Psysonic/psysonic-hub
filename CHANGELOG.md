@@ -10,6 +10,10 @@ Every version has its own section. The section of a version becomes the text of 
 - The REST device list can include each player's current track, playback position, and volume.
 - Automations can read the Up Next queue and browse or search the music library through the REST API.
 
+### Fixed
+
+- The web page can be open in several tabs of the same browser. They no longer disconnect each other every second.
+
 ## [0.5.1] - 2026-12-13
 
 ### Changed
