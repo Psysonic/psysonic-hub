@@ -10,6 +10,10 @@ Every version has its own section. The section of a version becomes the text of 
 - The REST device list can include each player's current track, playback position, and volume.
 - Automations can read the Up Next queue and browse or search the music library through the REST API.
 
+### Fixed
+
+- Signing in to the web page works behind Traefik. Before, the page answered a correct password with "session ended", because Traefik announces the live connection as `wss` and the hub only accepted `https`.
+
 ## [0.5.1] - 2026-12-13
 
 ### Changed
