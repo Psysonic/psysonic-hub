@@ -16,11 +16,13 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - Running the hub without Docker needs Node.js 22.16 or newer.
+- The next release is 0.6.0, not 0.5.2: the listening statistics are a new feature.
 
 ### Fixed
 
 - The web page can be open in several tabs of the same browser. They no longer disconnect each other every second.
 - Signing in to the web page works behind Traefik. Before, the page answered a correct password with "session ended", because Traefik announces the live connection as `wss` and the hub only accepted `https`.
+- The `compose.yaml` from the quick start installs the current version. Before, it still named 0.4, so a new setup got an old hub.
 
 ## [0.5.1] - 2026-12-13
 

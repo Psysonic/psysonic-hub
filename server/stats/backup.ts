@@ -31,7 +31,7 @@ export function createBackups({ db, dataDir }: { db: StatsDb; dataDir: string })
   }
 
   /** A complete copy at `file`; a copy that fails half way never replaces an earlier one. */
-  async function copyTo(file: string) {
+  async function replaceCopy(file: string) {
     const part = `${file}.part`;
     fs.rmSync(part, { force: true });
     await backup(db, part);
@@ -40,7 +40,7 @@ export function createBackups({ db, dataDir }: { db: StatsDb; dataDir: string })
 
   async function makeToday(now = new Date()) {
     fs.mkdirSync(dir, { recursive: true });
-    await copyTo(path.join(dir, `stats-${dayOf(now)}.db`));
+    await replaceCopy(path.join(dir, `stats-${dayOf(now)}.db`));
     for (const old of list().slice(KEEP)) fs.rmSync(path.join(dir, old.name), { force: true });
   }
 
@@ -64,7 +64,7 @@ export function createBackups({ db, dataDir }: { db: StatsDb; dataDir: string })
       return file && fs.existsSync(file) ? file : null;
     },
     /** A fresh copy for downloading; the caller deletes it. */
-    copyTo,
+    copyTo: (file: string) => backup(db, file),
     removeAll: () => fs.rmSync(dir, { recursive: true, force: true }),
   };
 }
@@ -85,8 +85,9 @@ async function takeOver(from: StatsDb, to: StatsDb): Promise<number> {
   const listens = RESTORED_SOURCES.map((s) => `'${s}'`).join(', ');
   const inFile = Number(from.prepare(`SELECT count(*) AS n FROM plays WHERE source IN (${listens})`).get()?.n);
   const devices = from.prepare('SELECT id, name, kind FROM devices').all().map(cleanDevice).filter((d) => d !== null);
+  // In the order of the table itself: any index would have all remaining rows sorted again for every chunk.
   const rows = from.prepare(
-    `SELECT n, ${Object.entries(RESTORED).map(([k, c]) => `${c} AS ${k}`).join(', ')} FROM plays
+    `SELECT n, ${Object.entries(RESTORED).map(([k, c]) => `${c} AS ${k}`).join(', ')} FROM plays NOT INDEXED
      WHERE device_id = ? AND source = ? AND n > ? ORDER BY n LIMIT ${RESTORE_CHUNK}`,
   );
   let stored = 0;
@@ -96,9 +97,9 @@ async function takeOver(from: StatsDb, to: StatsDb): Promise<number> {
       for (let last = 0; ;) {
         const chunk = rows.all(device.id, source, last);
         if (chunk.length) stored += inTransaction(to, () => takeIn(to, device, source, chunk)).stored;
+        await nextTurn();
         if (chunk.length < RESTORE_CHUNK) break;
         last = Number(chunk.at(-1)!.n);
-        await nextTurn();
       }
     }
   }

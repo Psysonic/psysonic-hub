@@ -513,11 +513,24 @@ process.once('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   let turns = 0;
   const count = () => void (turns++, (ticking = setImmediate(count)));
   let ticking = setImmediate(count);
+  const queries: string[] = [];
+  const { prepare } = DatabaseSync.prototype;
+  DatabaseSync.prototype.prepare = function (sql, ...rest) {
+    queries.push(sql);
+    return prepare.call(this, sql, ...rest);
+  };
   assert.equal((await restoreFrom(db, backups.fileOf('stats-2026-01-13.db'), work)).plays, 701);
+  DatabaseSync.prototype.prepare = prepare;
   clearImmediate(ticking);
   assert.ok(turns >= 3, 'nothing else had its turn during the restore');
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name LIKE 'plays_%'").get().n, 6);
   assert.equal(fs.existsSync(work), false);
+
+  // reading the backup piece by piece never sorts it: with a long history that would take minutes
+  const reading = queries.filter((sql) => /AND n > \? ORDER BY n LIMIT/.test(sql));
+  assert.equal(reading.length, 1);
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${reading[0]}`).all(PC.id, 'psysonic', 0).map((step) => String(step.detail));
+  assert.ok(!plan.some((step) => step.includes('TEMP B-TREE')), plan.join('; '));
   db.close();
 }
 
@@ -542,7 +555,16 @@ const post = (route: string, payload: unknown, headers: Record<string, string> =
     method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(payload),
   });
 
+// work files of a hub that was stopped half way go at the start, everything else stays
+const left = `stats-${crypto.randomUUID()}.tmp`;
+const stale = ['', '-journal', '-wal', '-shm'].map((end) => left + end);
+const others = [`${left}.txt`, `my-${left}`, 'stats-notes.tmp', 'stats-2026-01-01.db', `stats-${crypto.randomUUID()}.db`];
+for (const name of [...stale, ...others]) fs.writeFileSync(path.join(data, name), 'x');
 let srv = await start(data);
+const inData = fs.readdirSync(data);
+assert.deepEqual(stale.filter((name) => inData.includes(name)), []);
+assert.deepEqual(others.filter((name) => !inData.includes(name)), []);
+for (const name of others) fs.rmSync(path.join(data, name));
 assert.equal((await get('status', { authorization: '' })).status, 401);
 assert.equal((await post('plays', {}, { authorization: 'Bearer wrong-token-000000' })).status, 401);
 const first = await body(await get('status'));
