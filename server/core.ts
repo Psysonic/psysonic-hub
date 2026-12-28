@@ -27,6 +27,8 @@ interface DeviceEntry {
   server: string[];
   /** The name the user gave this music server in the app (names the device's room). */
   serverName?: string;
+  /** The music server hands out this user's listening history, and the app can read it. */
+  playHistory?: boolean;
   state: (PlayerState & { ts: number }) | null; // the latest state THIS device reported
   queue: QueueWindow | null; // the latest queue window THIS device reported
 }
@@ -83,11 +85,11 @@ const COVER_TYPES = new Map<string, (b: Buffer) => boolean>([
 ]);
 
 /** Opaque hashes of "music server + account" a device reports (see docs/PROTOCOL.md). */
-const cleanServerKeys = (v: unknown): string[] =>
+export const cleanServerKeys = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string' && /^[a-f0-9]{8,64}$/.test(k)).slice(0, 4) : [];
 const serversMatch = (a: string[] | undefined, b: string[] | undefined) => !a?.length || !b?.length || a.some((k) => b.includes(k)); // unknown = compatible
 
-const ACTIONS = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'volume', 'shuffle', 'repeat']);
+const ACTIONS = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'volume', 'shuffle', 'repeat', 'playItem']);
 
 export function createHub({
   dataDir = '',
@@ -332,8 +334,8 @@ export function createHub({
   };
 
   // ---- devices ----
-  interface Hello { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown; serverName?: unknown }
-  function join(id: string, { ws, name, kind, server, serverName, groupCapable, castFrom, castId }: Hello) {
+  interface Hello { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown; serverName?: unknown; playHistory?: boolean }
+  function join(id: string, { ws, name, kind, server, serverName, playHistory, groupCapable, castFrom, castId }: Hello) {
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
     followers.delete(id);
@@ -348,6 +350,7 @@ export function createHub({
       kind: kind === 'phone' || kind === 'tv' || kind === 'web' ? kind : 'desktop',
       server: cleanServerKeys(server),
       serverName: cleanServerName(serverName),
+      playHistory,
       state: null, // the latest state THIS device reported (relative REST commands start from it)
       queue: null, // the latest queue window THIS device reported
     };
@@ -371,11 +374,12 @@ export function createHub({
    * The user switched music server/account on a device, or renamed the server. `serverName` left out = the
    * server has no name: the apps leave it out exactly then, so a name from the previous server must not stay.
    */
-  function setServer(id: string, server: unknown, serverName?: unknown) {
+  function setServer(id: string, server: unknown, serverName?: unknown, playHistory?: boolean) {
     const d = devices.get(id);
     if (!d) return;
     d.server = cleanServerKeys(server);
     d.serverName = cleanServerName(serverName);
+    d.playHistory = playHistory;
     regroup();
     for (const member of followers) {
       const lead = activeOf(member);
@@ -492,9 +496,10 @@ export function createHub({
     return a && devices.has(a) ? a : null;
   };
   /** A connected player, for requests any player can answer: the room's active one first, then one of the room. */
+  const roomPlayer = (roomId = defaultRoom()) =>
+    activeDeviceId(roomId) ?? rooms.find((r) => r.id === roomId)?.members.find((m) => devices.has(m));
   const anyPlayer = (roomId = defaultRoom()) =>
-    activeDeviceId(roomId) ??
-    rooms.find((r) => r.id === roomId)?.members.find((m) => devices.has(m)) ??
+    roomPlayer(roomId) ??
     [...devices].find(([, d]) => d.kind !== 'web')?.[0] ??
     null;
   /** The music server + account hashes a device reported (empty = unknown). */
@@ -791,6 +796,48 @@ export function createHub({
     return Math.max(0, pos);
   }
 
+  function restTrack(s: PlayerState | null, publicUrl: string, cover?: RoomState['cover']) {
+    return s?.trackId
+      ? {
+          id: s.trackId,
+          title: s.title ?? null,
+          artist: s.artist ?? null,
+          album: s.album ?? null,
+          album_id: s.albumId ?? null,
+          artist_id: s.artistId ?? null,
+          duration_sec: s.durationSec ?? null,
+          cover_url: cover && cover.trackId === s.trackId
+            ? `${publicUrl}/api/cover?track=${encodeURIComponent(s.trackId)}&v=${cover.etag}`
+            : s.coverArt
+              ? `${publicUrl}/api/cover?track=${encodeURIComponent(s.trackId)}&v=a-${encodeURIComponent(s.coverArt)}`
+              : null,
+        }
+      : null;
+  }
+
+  function apiDevices(publicUrl = '', includePlayback = false) {
+    return deviceList().filter((d) => d.kind !== 'web').map(({ server: _server, ...d }) => {
+      if (!includePlayback) return d;
+      const device = devices.get(d.id);
+      const state = d.follower ? roomStateOf(d.id).lastState : device?.state ?? null;
+      return {
+        ...d,
+        cast_id: device?.castId,
+        playback: state && {
+          playing: !!state.playing,
+          track: restTrack(state, publicUrl, roomStateOf(d.id).cover),
+          position_sec: positionOf(state),
+          volume: state.volume ?? null,
+        },
+      };
+    });
+  }
+
+  function apiQueue(room = defaultRoom()) {
+    const active = activeDeviceId(room);
+    return { room, device: active, queue: active ? devices.get(active)?.queue ?? null : null };
+  }
+
   /** The REST state of a room (the default room when none is named). */
   function snapshot(publicUrl = '', roomId = defaultRoom()) {
     const { lastState: s, cover } = roomState(roomId ?? undefined);
@@ -803,27 +850,12 @@ export function createHub({
       rooms: roomList(),
       active_device: act ? { id: activeId, name: act.name, kind: act.kind } : null,
       playing: !!(act && s?.playing),
-      track: s?.trackId
-        ? {
-            id: s.trackId,
-            title: s.title ?? null,
-            artist: s.artist ?? null,
-            album: s.album ?? null,
-            album_id: s.albumId ?? null,
-            artist_id: s.artistId ?? null,
-            duration_sec: s.durationSec ?? null,
-            cover_url: cover && cover.trackId === s.trackId
-              ? `${publicUrl}/api/cover?track=${encodeURIComponent(s.trackId)}&v=${cover.etag}`
-              : s.coverArt
-                ? `${publicUrl}/api/cover?track=${encodeURIComponent(s.trackId)}&v=a-${encodeURIComponent(s.coverArt)}`
-                : null,
-          }
-        : null,
+      track: restTrack(s, publicUrl, cover),
       position_sec: pos === null ? null : Math.round(pos * 10) / 10,
       volume: s?.volume ?? null,
       shuffle: s?.shuffle ?? null,
       repeat: s?.repeat ?? null,
-      devices: deviceList().filter((d) => d.kind !== 'web').map(({ server: _server, ...d }) => d),
+      devices: apiDevices(),
     };
   }
 
@@ -880,7 +912,23 @@ export function createHub({
     const unknown = (field: string): ApiResult => ({ status: 409, error: 'device_state_unknown', field });
     let out: Json | null = null;
 
-    if (action === 'seek') {
+    if (action === 'playItem') {
+      const { kind, id, index } = a;
+      const mode = a.mode ?? 'play';
+      if (kind !== 'song' && kind !== 'album' && kind !== 'playlist') {
+        return { status: 400, error: 'invalid_item_kind' };
+      }
+      if (typeof id !== 'string' || id.length > 512 || !id.trim()) {
+        return { status: 400, error: 'invalid_item_id' };
+      }
+      if (mode !== 'play' && mode !== 'next' && mode !== 'add') {
+        return { status: 400, error: 'invalid_item_mode' };
+      }
+      if (index !== undefined && (mode !== 'play' || !Number.isSafeInteger(index) || (index as number) < 0)) {
+        return { status: 400, error: 'invalid_item_index' };
+      }
+      out = index === undefined ? { kind, id, mode } : { kind, id, mode, index };
+    } else if (action === 'seek') {
       const abs = num(a.positionSec ?? a.position);
       const delta = num(a.delta);
       if (abs === null && delta === null) return { status: 400, error: 'seek_needs_position_or_delta' };
@@ -936,10 +984,11 @@ export function createHub({
   }
 
   return {
-    events, CATALOG, deviceList, broadcast, send, setUpdate,
-    castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
+    events, CATALOG, deviceList, isConnected: (id: string) => devices.has(id),
+    hasPlayHistory: () => [...devices.values()].some((d) => d.playHistory), broadcast, send, setUpdate,
+    castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, roomPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover, nowPlaying,
-    snapshot, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,
+    snapshot, apiDevices, apiQueue, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,
     relaySettings: (cat: string, value: unknown, fromId: string) => broadcast({ t: 'settings', category: cat, value }, fromId),
     get sharedSettings() { return sharedSettings; },
     get syncConfig() { return syncConfig; },

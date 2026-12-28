@@ -22,12 +22,11 @@ export class HubConnection {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private ridSeq = 0;
   private readonly browseWaiters = new Map<string, (answer: BrowseAnswer) => void>();
-  readonly deviceId: string;
-
-  constructor() {
-    this.deviceId = storage.get(STORAGE.deviceId) || 'web-' + Math.random().toString(36).slice(2, 12);
-    storage.set(STORAGE.deviceId, this.deviceId);
-  }
+  /**
+   * Belongs to this open page, not to the browser: the hub keeps one connection per id, so tabs with the same id
+   * would push each other out. Reconnecting keeps it, and so replaces a dead connection of this page.
+   */
+  readonly deviceId = 'web-' + Math.random().toString(36).slice(2, 12);
 
   get open(): boolean {
     return this.ws?.readyState === WebSocket.OPEN;

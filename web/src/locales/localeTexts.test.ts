@@ -14,7 +14,7 @@ const holes = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).
 it('finds the texts it checks', () => {
   expect(KEYS).toContain('devices.failed.startedElsewhere');
   expect(KEYS).toContain('login.forgot');
-  expect(PLURALS).toEqual(['password.done']);
+  expect(PLURALS).toContain('password.done');
 });
 
 for (const [file, { default: texts }] of Object.entries(locales)) {
@@ -39,7 +39,8 @@ for (const [file, { default: texts }] of Object.entries(locales)) {
       for (const form of ['zero', ...new Intl.PluralRules(lng).resolvedOptions().pluralCategories]) {
         const text = texts[`${base}_${form}`];
         expect(text, `${lng}: ${base}_${form}`).toBeTruthy();
-        if (form !== 'zero' && form !== 'one') expect(text, `${lng}: ${base}_${form}`).toContain('{{count}}');
+        // {{value}}: the count as the language writes it, such as 1.234
+        if (form !== 'zero' && form !== 'one') expect(text, `${lng}: ${base}_${form}`).toMatch(/\{\{(count|value)\}\}/);
       }
     }
   });

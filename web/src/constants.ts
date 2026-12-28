@@ -1,7 +1,6 @@
 // Every constant the web remote uses.
 
 export const STORAGE = {
-  deviceId: 'deviceId',
   token: 'token',
   locale: 'locale',
   libTab: 'libTab',
@@ -44,6 +43,9 @@ export const COVER_RETRY_MS = 1200;
 export const ACTIVE_LETTER_LINE = 120;
 /** A jump to a letter loads at most this many further pages to reach it. */
 export const MAX_JUMP_PAGES = 100;
+
+/** The statistics page looks for new listens this often while it is open. */
+export const STATS_REFRESH_MS = 60_000;
 
 export const ART_THUMB = 96;
 export const ART_TILE = 300;

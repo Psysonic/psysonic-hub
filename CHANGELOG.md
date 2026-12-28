@@ -4,6 +4,28 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- Automations can play or queue a song, album, or playlist on a Psysonic player by library ID through the REST API.
+- The REST device list can include each player's current track, playback position, and volume.
+- Automations can read the Up Next queue and browse or search the music library through the REST API.
+- Listening statistics for all your devices together, on a new Statistics page: totals, a calendar, recently played tracks, top artists, albums and tracks, times of day, records, and albums you have not played for a long time. A device only sends its listens after you switch that on in Psysonic. The hub makes a daily backup and keeps the last seven; under Settings you can download, restore, or delete the data.
+- A nerd corner on the Statistics page with findings over all your years, such as the artist you came back to after the longest break, your longest loop, the track you skip most, and your favorite decade. Each finding opens its whole report: rankings, charts, timelines, and a listening clock for the week.
+- Your listening history from Last.fm and from Navidrome (0.64 or newer) can be taken over into the statistics once, under Settings. A connected Psysonic that is signed in there fetches it, listens the hub already knows do not count twice, and each import can be removed again.
+
+### Changed
+
+- Running the hub without Docker needs Node.js 22.16 or newer.
+- The next release is 0.6.0, not 0.5.2: the listening statistics are a new feature.
+
+### Fixed
+
+- The web page can be open in several tabs of the same browser. They no longer disconnect each other every second.
+- Signing in to the web page works behind Traefik. Before, the page answered a correct password with "session ended", because Traefik announces the live connection as `wss` and the hub only accepted `https`.
+- The `compose.yaml` from the quick start installs the current version. Before, it still named 0.4, so a new setup got an old hub.
+
 ## [0.5.1] - 2026-12-13
 
 ### Changed

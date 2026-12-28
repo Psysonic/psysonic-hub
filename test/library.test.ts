@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 
 import WebSocket from 'ws';
 
-import type { TestProc, TestSocket } from './types.ts';
+import { body, type TestProc, type TestSocket } from './types.ts';
 
 
 const TOKEN = 'test-token-1234567890';
@@ -188,6 +188,50 @@ await wait();
 const fromOther = await fetch(`http://127.0.0.1:${PORT}/api/art?id=al-1&size=150`, { headers: auth });
 assert.equal(otherAsked, 1, 'another library does not reuse the first one\'s cached image');
 assert.equal(Buffer.from(await fromOther.arrayBuffer()).length, JPEG.length + 1);
+
+// REST queue and library use the same auth and select the requested room.
+const api = (path: string, headers = auth) => fetch(`http://127.0.0.1:${PORT}/api/${path}`, { headers });
+assert.equal((await api('queue', { authorization: '' })).status, 401);
+assert.equal((await api('library?kind=playlists', { authorization: '' })).status, 401);
+assert.equal((await api('queue?room=missing')).status, 404);
+assert.equal((await api('library?kind=albums&room=missing')).status, 404);
+assert.equal((await api('library?kind=search&query=%20')).status, 400);
+assert.equal((await api('library?kind=albums&offset=-1')).status, 400);
+
+const devices = (await body(await api('devices'))).devices;
+const deskRoom = devices.find((d) => d.id === 'desk-0001').room;
+const otherRoom = devices.find((d) => d.id === 'desk-other').room;
+assert.notEqual(deskRoom, otherRoom);
+assert.equal((await body(await api(`queue?room=${otherRoom}`))).queue, null);
+send(desk, { t: 'state', state: { trackId: 'live', playing: true } });
+send(desk, {
+  t: 'queue', queue: { index: 10, offset: 10, total: 15, tracks: [{ id: 'live' }, { id: 'next', private: 'dropped' }] },
+});
+await wait();
+assert.deepEqual(await body(await api(`queue?room=${deskRoom}`)), {
+  room: deskRoom, device: 'desk-0001', queue: { index: 10, offset: 10, total: 15, tracks: [{ id: 'live' }, { id: 'next' }] },
+});
+assert.equal((await body(await api('queue'))).room, deskRoom);
+
+const servedSearch = new Promise((resolve) => {
+  other.on('message', (d) => {
+    const m = JSON.parse(String(d));
+    if (m.t !== 'browse') return;
+    if (m.req.kind === 'search') {
+      send(other, { t: 'browse-result', rid: m.rid, result: { songs: [{ id: 's1', title: 'Found', private: true }] } });
+      resolve(m.req);
+    } else {
+      other.close();
+    }
+  });
+});
+const searchReply = await api(`library?kind=search&query=Found&room=${otherRoom}`);
+assert.equal(searchReply.status, 200);
+assert.deepEqual(await servedSearch, { kind: 'search', query: 'Found' });
+assert.deepEqual(await body(searchReply), { songs: [{ id: 's1', title: 'Found' }] });
+const disconnectReply = await api(`library?kind=albums&offset=20&room=${otherRoom}`);
+assert.equal(disconnectReply.status, 503);
+assert.deepEqual(await body(disconnectReply), { error: 'player_left' });
 
 console.log('library tests passed');
 srv.kill();

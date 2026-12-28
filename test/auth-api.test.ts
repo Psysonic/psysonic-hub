@@ -116,6 +116,14 @@ try {
   assert.equal(st.track.cover_url, null);
   assert.deepEqual(st.devices.map((d) => d.name).sort(), ['Desktop', 'Laptop']);
   assert.equal((await body(await get('/api/devices', bearer(API_READ)))).devices.length, 2);
+  const deviceStates = (await body(await get('/api/devices?playback=1', bearer(API_READ)))).devices;
+  const desktopState = deviceStates.find((device) => device.id === 'desk-api-0001').playback;
+  assert.equal(desktopState.track.id, 'song1');
+  assert.equal(desktopState.playing, true);
+  assert.equal(desktopState.volume, 0.5);
+  assert.ok(desktopState.position_sec >= 50);
+  assert.equal(deviceStates.find((device) => device.id === 'lap-api-0001').playback, null);
+
 
   // ---- commands (relative values are computed by the hub) ----
   const cmd = async (path, data = undefined) => {
@@ -150,6 +158,18 @@ try {
   assert.equal(r.res.status, 400);
   r = await cmd('/api/command', { action: 'pause', device: 'nobody' });
   assert.equal(r.res.status, 404);
+
+  // Play a library item through the same command as the web remote.
+  r = await cmd('/api/play-item', { kind: 'song', id: 'song-123' });
+  assert.equal(r.res.status, 200);
+  assert.equal(r.got.action, 'playItem');
+  assert.deepEqual(r.got.args, { kind: 'song', id: 'song-123', mode: 'play' });
+  r = await cmd('/api/command', { action: 'playItem', args: { kind: 'album', id: 'album-1', index: 2 } });
+  assert.deepEqual(r.got.args, { kind: 'album', id: 'album-1', mode: 'play', index: 2 });
+  r = await cmd('/api/play-item', { kind: 'song', id: ' ' });
+  assert.equal(r.res.status, 400);
+  assert.equal(r.got, undefined);
+  assert.equal((await post('/api/play-item', { kind: 'song', id: 'song-123' }, bearer(API_READ))).status, 403);
 
   // targeting a specific device by name
   laptop.inbox.length = 0;
