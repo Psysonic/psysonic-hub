@@ -16,7 +16,6 @@
   header {
     grid-column: 1 / -1;
     grid-row: 1;
-    flex-wrap: nowrap;
   }
   .brand {
     flex: 1;
@@ -74,7 +73,13 @@
     min-width: 0;
   }
 
-  /* settings: connecting a player on the left, settings sync on the right */
+  .stats-page {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-bottom: 14px;
+  }
+
+  /* settings: connecting a player on the left, settings sync and listening data on the right */
   #connectCard {
     grid-column: 1;
     grid-row: 2;
@@ -82,6 +87,11 @@
   #syncCard {
     grid-column: 2;
     grid-row: 2 / span 2;
+  }
+  #statsCards {
+    grid-column: 2;
+    grid-row: 4;
+    min-width: 0;
   }
 
   .art {

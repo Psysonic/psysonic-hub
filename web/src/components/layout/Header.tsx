@@ -4,7 +4,7 @@ import { signOut } from '../../hub/signOut.ts';
 import { useHubStore } from '../../store/useHubStore.ts';
 import { LanguagePicker } from './LanguagePicker.tsx';
 import { Logo } from './Logo.tsx';
-import { PageSwitch } from './PageSwitch.tsx';
+import { MainNav } from './MainNav.tsx';
 import { StatusPill } from './StatusPill.tsx';
 import { UpdateNotice } from './UpdateNotice.tsx';
 
@@ -18,10 +18,10 @@ export function Header() {
       <div className="brand">
         <Logo />
       </div>
+      {inside && <MainNav />}
       <LanguagePicker />
       <StatusPill />
       <UpdateNotice />
-      {inside && <PageSwitch />}
       {canSignOut && (
         <button className="link-btn" type="button" onClick={() => void signOut()}>
           {t('login.signOut')}

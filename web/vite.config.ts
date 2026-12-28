@@ -17,6 +17,7 @@ export default defineConfig({
       '/settings/token': HUB,
       '/settings/password': HUB,
       '/quick-connect': HUB,
+      '/stats': HUB,
       '/manifest.webmanifest': HUB,
       '/logo.svg': HUB,
       '^/(icon|icon-192|icon-maskable|icon-maskable-192|apple-touch-icon|favicon-32|favicon-16)\\.png$': HUB,

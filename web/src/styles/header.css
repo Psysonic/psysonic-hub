@@ -53,6 +53,56 @@ header {
   padding: 4px 10px;
   white-space: nowrap;
 }
+.main-nav {
+  display: flex;
+  gap: 4px;
+  order: 1; /* phones: a row of its own under the language and status */
+  width: 100%;
+}
+.main-nav button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  cursor: pointer;
+}
+.main-nav button:hover {
+  color: var(--text);
+}
+.main-nav button[aria-current='page'] {
+  color: var(--text);
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+.main-nav svg {
+  display: none;
+  width: 17px;
+  height: 17px;
+}
+@media (min-width: 900px) {
+  .main-nav {
+    order: 0;
+    width: auto;
+  }
+  .main-nav button {
+    flex: none;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+  .main-nav svg {
+    display: block;
+  }
+}
 .language-picker select {
   font: inherit;
   font-size: 12px;

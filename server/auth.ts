@@ -181,11 +181,11 @@ export function createAuth(cfg: Config, token: () => string, password: WebPasswo
    * State-changing browser requests (login, logout) must come from this site's own page:
    * not a cross-site form post, and not text/plain (which a cross-site form CAN send).
    */
-  function sameSitePost(req: IncomingMessage): { ok: true } | { ok: false; status: number } {
+  function sameSitePost(req: IncomingMessage, bodyType = /^application\/json\b/i): { ok: true } | { ok: false; status: number } {
     const fetchSite = req.headers['sec-fetch-site'];
     if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return { ok: false, status: 403 };
     if (req.headers.origin && !originOk(req)) return { ok: false, status: 403 };
-    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return { ok: false, status: 415 };
+    if (!bodyType.test(String(req.headers['content-type'] || ''))) return { ok: false, status: 415 };
     return { ok: true };
   }
 
