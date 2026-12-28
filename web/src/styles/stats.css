@@ -546,8 +546,9 @@
   width: 32%;
   height: 32%;
 }
+/* Keeps its place: artwork is loaded once its element scrolls into view, which one without a box never does. */
 .stats-cover .cover:not([src]) {
-  display: none;
+  visibility: hidden;
 }
 
 /* newest listens */
