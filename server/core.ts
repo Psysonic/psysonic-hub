@@ -27,6 +27,8 @@ interface DeviceEntry {
   server: string[];
   /** The name the user gave this music server in the app (names the device's room). */
   serverName?: string;
+  /** The music server hands out this user's listening history, and the app can read it. */
+  playHistory?: boolean;
   state: (PlayerState & { ts: number }) | null; // the latest state THIS device reported
   queue: QueueWindow | null; // the latest queue window THIS device reported
 }
@@ -332,8 +334,8 @@ export function createHub({
   };
 
   // ---- devices ----
-  interface Hello { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown; serverName?: unknown }
-  function join(id: string, { ws, name, kind, server, serverName, groupCapable, castFrom, castId }: Hello) {
+  interface Hello { castFrom?: unknown; castId?: unknown; groupCapable?: boolean; ws: WebSocket; name: unknown; kind: unknown; server: unknown; serverName?: unknown; playHistory?: boolean }
+  function join(id: string, { ws, name, kind, server, serverName, playHistory, groupCapable, castFrom, castId }: Hello) {
     if (!devices.has(id) && devices.size >= maxDevices) return { error: 'too many devices' };
     devices.get(id)?.ws.close(4008, 'replaced'); // same device reconnecting
     followers.delete(id);
@@ -348,6 +350,7 @@ export function createHub({
       kind: kind === 'phone' || kind === 'tv' || kind === 'web' ? kind : 'desktop',
       server: cleanServerKeys(server),
       serverName: cleanServerName(serverName),
+      playHistory,
       state: null, // the latest state THIS device reported (relative REST commands start from it)
       queue: null, // the latest queue window THIS device reported
     };
@@ -371,11 +374,12 @@ export function createHub({
    * The user switched music server/account on a device, or renamed the server. `serverName` left out = the
    * server has no name: the apps leave it out exactly then, so a name from the previous server must not stay.
    */
-  function setServer(id: string, server: unknown, serverName?: unknown) {
+  function setServer(id: string, server: unknown, serverName?: unknown, playHistory?: boolean) {
     const d = devices.get(id);
     if (!d) return;
     d.server = cleanServerKeys(server);
     d.serverName = cleanServerName(serverName);
+    d.playHistory = playHistory;
     regroup();
     for (const member of followers) {
       const lead = activeOf(member);
@@ -980,7 +984,8 @@ export function createHub({
   }
 
   return {
-    events, CATALOG, deviceList, broadcast, send, setUpdate,
+    events, CATALOG, deviceList, isConnected: (id: string) => devices.has(id),
+    hasPlayHistory: () => [...devices.values()].some((d) => d.playHistory), broadcast, send, setUpdate,
     castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, roomPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover, nowPlaying,
     snapshot, apiDevices, apiQueue, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,

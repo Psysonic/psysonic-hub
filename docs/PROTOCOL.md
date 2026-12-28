@@ -15,6 +15,7 @@ The first message must be `hello` within 5 seconds:
 - `castId`: the first 32 hex digits (lowercase) of the SHA-256 of the receiver's Cast device ID (`CastDevice.getDeviceId()` on Android, the ID Google Cast itself uses to tell whether two receivers are the same device). Every phone sends the same value for the same receiver; it does not change with the receiver's address or name, and the hub never sees the ID itself. The hub lists a receiver once even when several phones announce it: the copy that plays, else the one announced first; the others step in when it leaves. Test value: device ID `0123456789abcdef0123456789abcdef` → `3eb1bd439947eb762998e566ccc2e099`. Other values are ignored.
 - `server` (optional): up to 4 server keys that identify the music server + account this device uses, one for the main and one for the alternate address (see [Server keys](#server-keys)). The hub never sees the address, only compares keys. Devices without it count as compatible.
 - `serverName` (optional): the name the user gave this music server in the app, as it is shown there (up to 40 characters; longer ones are cut, control characters dropped). Never the address or the user name. The hub shows it as the name of the device's [room](#rooms).
+- `playHistory` (optional): `true` when this app can read the user's listening history from its music server (Navidrome 0.64 or newer). See [Importing a listening history](#importing-a-listening-history).
 
 The hub answers with `welcome`: `{ t, v, you, room, rooms, devices, state, settings, syncConfig, syncCatalog, serverCheck, queues }`. `room` is the device's own room (for a web remote the [default room](#rooms), `null` while no player is connected), `rooms` the list described under [Rooms](#rooms), and `state` the latest state of the device's room (for a web remote: of the [default room](#rooms)). A web remote also gets `states`, the latest state of every room by room id, and `update` when a newer hub version exists (see [Update notice](#update-notice)). `queues` maps device ids to the latest queue window each player of the device's room reported (for a web remote: every player). Each entry of `devices` is `{ id, name, kind, active, server }`, plus `room` (players), `follower`, `groupCapable`, `castFrom`, `fixedVolume` and `connecting` (a Cast receiver that is starting, see above) when they apply. `active` marks the active device of the device's room, so there is one per room. A player sees `active` and `follower` only on devices of its own room (on the others they are `false`), so an app that does not know rooms never takes another server's device for its player; `rooms[].active` names every room's active device. Web remotes see them for every room. `fixedVolume: true` (phones and TVs, not Cast receivers): the device sets its volume with its own buttons; the hub drops `volume` commands to it, so remotes should not offer a volume slider for it.
 
@@ -29,7 +30,7 @@ The hub answers with `welcome`: `{ t, v, you, room, rooms, devices, state, setti
 | `art` `{ rid, mime, data }` | Answer to `art-request`: the image (`image/jpeg|png|webp`, base64, up to 256 KB), or no `data` when there is none. |
 | `yielded` `{ to, ok, reason? }` | Answer to `yield`. `ok: true` = "I paused and my queue is saved". `ok: false` = the save failed (`reason`, e.g. `queue_save_failed`, `queue_sync_disabled`); the transfer is cancelled. Omitting `ok` counts as true (older apps). |
 | `takeover-failed` `{ reason }` | The device was handed playback but could not load the queue. |
-| `server` `{ server, serverName? }` | The user switched music server or account on this device, or renamed the server. The device may move to another room. Leave `serverName` out when the server has no name: the hub then drops the name of the previous server. |
+| `server` `{ server, serverName?, playHistory? }` | The user switched music server or account on this device, or renamed the server. The device may move to another room. Leave `serverName` out when the server has no name: the hub then drops the name of the previous server. |
 | `queue-changed` | The shared queue changed (already saved to the music server). Relayed to the others. |
 | `settings` `{ category, value, init? }` | A settings category changed. `init: true` only fills an empty slot. |
 | `cast-ended` | A Cast receiver device: the phone stopped casting. If it was playing, playback is marked stopped and no device is active. |
@@ -153,6 +154,48 @@ When a code is typed, spaces and dashes are ignored. Fixed test values (`test/qu
 | `48291`, `4829134`, `48a913` | not a code |
 
 `482913` is shown as `482 913`.
+
+## Listening statistics
+
+Devices whose user switched it on send their listens to the hub, which keeps them in one database for all devices (`stats.db` in the data dir). Every request takes the web login session or `Authorization: Bearer <device token>`, never the API tokens. Any origin may call, without credentials, as for Quick Connect. A hub without this feature answers `404`. The shapes are in `shared/stats.ts`.
+
+| Request | Answer |
+|---|---|
+| `GET /stats/status` | `{ "available": true, "epoch", "plays", "backups" }`, or `{ "available": false }` without a data dir |
+| `POST /stats/plays` `{ device, epoch, plays }` | `{ "ok": true, "epoch", "stored", "known", "rejected" }` |
+| `GET /stats/overview?year=&device=` | everything the overview page shows for one year |
+| `GET /stats/nerd?device=` | single findings over all years, for the page's nerd corner |
+| `GET /stats/nerd/report?name=&device=` | the whole report behind one of them, such as `race` (names and shapes: `StatsNerdReports` in `shared/stats.ts`) |
+| `GET /stats/history/year?year=` | the year over all devices for the player statistics in an app: totals, listens per day, first and last year |
+| `GET /stats/history/days?limit=` | the latest days with music, newest first (at most 90) |
+| `GET /stats/history/day?date=` | the listens of one local day (`YYYY-MM-DD`), newest first |
+| `GET /stats/history/recap?year=` | the numbers of the yearly recap |
+| `GET /stats/backup` | the database as a file |
+| `POST /stats/restore` | restores a daily backup (`{ "name" }`) or a sent file (`application/vnd.sqlite3`) |
+| `POST /stats/delete` `{ "confirm": true }` | deletes all listens and their backups |
+
+**Sending.** Store a listen on the device first, then send it; keep it until the hub answered. At most 500 listens and 1 MB per request. `id` names the listen on this device for good, so sending it again changes nothing: after a lost answer, send again. `rejected` listens are unusable (no title, impossible time); do not send them again.
+
+**Epoch.** It marks the stored listens and changes when they were replaced (a new database, a restored backup). `POST /stats/plays` with another epoch answers `409 { "error": "epoch_changed", "epoch" }` and stores nothing. The device then sends everything its user agreed to again, with the new epoch. Deleting keeps the epoch, so deleted listens do not come back.
+
+**Consent.** Nothing is sent unasked: the switch is off by default and belongs to the device. When it is turned on and older listens exist, ask whether they go along; the same after it was off for a while, and for another hub.
+
+**Duplicates.** Two devices can report the same listen. Same artist, same title, and starts closer together than the track is long count once. Each listen takes at most one report per other device, the one that starts nearest. Every listen of a single device counts, also in a loop. Two entries of an imported Last.fm history are doubles only with the same title and the same start. Against an import, the artist also matches when one side names only the main artist and the other adds guests, and the listen a device reported is the one that counts.
+
+### Importing a listening history
+
+A history from Last.fm or Navidrome can be taken over once, started on the web page. The hub talks to neither: a connected app that is signed in there does. `<source>` is `lastfm` or `navidrome`; each is an import of its own. All requests are `POST` with a JSON body.
+
+1. The page calls `/stats/import/<source>/start`. The hub sends `{ "t": "stats-import", "id": "…", "source": "…" }` to every connection; ignore it if you cannot read that history. The page offers Navidrome only while an app is connected that sent `playHistory: true`.
+2. The app answers with `/stats/import/<source>/claim`: `{ id, device: { id, name }, user }`, where `user` is the account there. The first app gets the job. The answer holds `before`: the start of the oldest entry the hub already has from this account, or `null`. Go on from there, including that second.
+3. The app sends the history, newest entries first, with `/stats/import/<source>/plays`: `{ id, plays, total, last }`, at most 500 plays per request. A play looks like one in `/stats/plays`. Its `id` must be the same whenever the same entry is sent, so build it from what the source says (for Last.fm time, artist and title, for Navidrome time and track ID). `total` is the number of entries from where this run started, `last: true` marks the end.
+4. If the source fails for good, send `/stats/import/<source>/failed`: `{ id, reason }` with `sign_in` or `source_down`.
+
+An answer with status 409 and `import_gone` means the check was stopped, started again, or belongs to another app: stop sending. An interrupted check keeps what arrived and goes on after the next `start`.
+
+The entries count only after the page calls `/stats/import/<source>/apply`. `/stats/import/<source>/cancel` drops them, `/stats/import/<source>/remove` takes a finished import back without touching the listens of the devices or the other import. `GET /stats/import` returns the state of both, by source.
+
+Entries that belong to the same play count once: a listen of Psysonic comes before an imported one, and between two imports the one taken over first. Each listen stands for at most one entry of each source, so a track played three times in a row stays three plays.
 
 ## Close codes
 

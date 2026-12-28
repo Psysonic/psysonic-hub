@@ -1,0 +1,650 @@
+/* listening statistics: a 12-column grid, one column on narrow screens */
+.stats-page {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+}
+.stats-page > * {
+  grid-column: span 12;
+  min-width: 0;
+}
+.stats-page > .card {
+  margin-bottom: 0;
+}
+.stats-page .card h2:not(.empty-title) {
+  margin-bottom: 14px;
+}
+.stats-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stats-scope h1 {
+  margin: 0;
+  min-width: 64px;
+  font-size: 24px;
+  text-align: center;
+}
+.stats-scope .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.stats-scope select {
+  margin-left: auto;
+  max-width: 60%;
+}
+.stats-scope select,
+.confirm select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  min-height: 40px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+/* the year in numbers; the value stands above its label */
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 14px;
+  margin: 0;
+}
+.stats-tiles div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.stats-tiles dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stats-tiles dd {
+  margin: 0;
+  font-size: clamp(22px, 2.6vw, 32px);
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+/* the imports in the settings */
+.stats-import-source {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.stats-import-source h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.stats-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 14px 0 8px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--accent-dim);
+  accent-color: var(--accent);
+}
+.stats-progress::-webkit-progress-bar {
+  background: var(--accent-dim);
+}
+.stats-progress::-webkit-progress-value,
+.stats-progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.stats-tiles.stats-import-found {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+
+/* calendar: weeks as columns, Monday on top */
+.stats-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.stats-months,
+.stats-calendar {
+  min-width: 795px;
+}
+.stats-months {
+  display: flex;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stats-months span {
+  flex: 1;
+}
+.stats-calendar {
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(12px, 1fr);
+  gap: 3px;
+}
+.stats-calendar i {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--bg-hover);
+}
+.stats-calendar .blank {
+  visibility: hidden;
+}
+.stats-caption {
+  min-height: 20px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* rankings */
+.stats-tabs {
+  display: flex;
+  gap: 16px;
+  margin: -6px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.stats-tabs button {
+  min-height: 44px;
+  padding: 8px 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.stats-tabs button[aria-pressed='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+/* overview and nerd corner */
+.stats-views {
+  margin: 0;
+}
+
+/* nerd corner: one finding per tile */
+.stats-nerd-title {
+  margin: 12px 0;
+  font-size: 20px;
+}
+.stats-scope .sub {
+  margin: 0;
+}
+.stats-nerd {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-nerd li {
+  display: flex;
+}
+.stats-nerd-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.stats-nerd-tile:hover {
+  border-color: var(--accent);
+}
+.stats-nerd-tile > svg {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.stats-nerd-tile:hover > svg {
+  stroke: var(--accent);
+}
+.stats-nerd-tile > span:not(.stats-mini) {
+  padding-right: 20px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.stats-nerd-tile b {
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.stats-nerd-tile small {
+  font-size: 14px;
+}
+.stats-mini {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 56px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.stats-mini i {
+  flex: 1;
+  max-width: 24px;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+.stats-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.stats-place {
+  color: var(--muted);
+}
+.stats-row strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-row small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.stats-bar {
+  grid-column: 2 / 4;
+  height: 8px;
+  min-width: 2px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+/* the whole report behind a tile */
+.stats-report {
+  display: grid;
+  gap: 14px;
+}
+.stats-report > .link-btn {
+  justify-self: start;
+  min-height: 40px;
+  padding: 4px 16px;
+}
+.stats-report-title h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.stats-report-title p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+}
+.stats-report .card {
+  min-width: 0;
+  margin: 0;
+}
+.stats-report .stats-list {
+  max-width: 760px;
+}
+.stats-key {
+  display: flex;
+  gap: 18px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.stats-key span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.stats-key .before::before {
+  background: var(--bg-hover);
+}
+.stats-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  text-align: center;
+}
+.stats-columns div {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 220px;
+  border-bottom: 1px solid var(--border);
+}
+.stats-columns span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-width: 36px;
+  height: 100%;
+  color: var(--text-2);
+}
+.stats-columns i {
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+.stats-columns .before i {
+  background: var(--bg-hover);
+}
+.stats-columns small {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+/* Month names too long to stand side by side on a phone: every second one. */
+.stats-columns:lang(hu, ru, uk):has(li:nth-child(12)) li:nth-child(2n) small {
+  visibility: hidden;
+}
+.stats-spans {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-spans li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.stats-spans b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-spans span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.stats-spans div {
+  position: relative;
+  grid-column: 1 / 3;
+  height: 10px;
+  background: var(--bg-hover);
+  border-radius: 99px;
+}
+.stats-spans i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  background: var(--accent);
+  border-radius: 99px;
+}
+.stats-week {
+  display: grid;
+  grid-template-columns: minmax(24px, max-content) repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stats-week i {
+  aspect-ratio: 1;
+  background: var(--bg-hover);
+  border-radius: 3px;
+}
+.stats-week small {
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+.stats-next {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.stats-meter {
+  height: 12px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+  background: var(--bg-hover);
+  border-radius: 99px;
+}
+.stats-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.stats-report .sub {
+  margin: 0;
+}
+
+/* hours of the day */
+.stats-hours-card {
+  display: flex;
+  flex-direction: column;
+}
+.stats-hours {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 2px;
+  align-items: end;
+  min-height: 130px;
+  border-bottom: 1px solid var(--border);
+}
+.stats-hours i {
+  justify-self: center;
+  width: 100%;
+  max-width: 24px;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+.stats-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* records */
+.stats-records {
+  margin: 0;
+}
+.stats-records div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.stats-records div:first-child {
+  padding-top: 0;
+  border: 0;
+}
+.stats-records dt {
+  font-weight: 650;
+}
+.stats-records dd {
+  margin: 0;
+  font-weight: 750;
+  text-align: right;
+}
+.stats-records .note {
+  grid-column: 1 / 3;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--muted);
+}
+
+/* albums not heard for long */
+.stats-albums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-albums b,
+.stats-albums small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+.stats-albums b {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.stats-albums small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stats-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  color: var(--muted);
+  background: var(--bg-deep);
+  border-radius: var(--radius-sm);
+}
+.stats-cover svg {
+  width: 32%;
+  height: 32%;
+}
+.stats-cover .cover:not([src]) {
+  display: none;
+}
+
+/* newest listens */
+.stats-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-recent li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+.stats-recent .now {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+.stats-recent .cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stats-recent b,
+.stats-recent small,
+.stats-recent time {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-recent small,
+.stats-recent time {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stats-recent .when {
+  max-width: 40vw;
+  text-align: right;
+}
+
+/* settings: the listening data card */
+#statsDataCard .sub {
+  margin: 8px 0 14px;
+}
+#statsDataCard .confirm select,
+#statsDataCard .confirm input {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 819px) {
+  .stats-albums li:nth-child(5) {
+    display: none;
+  }
+}
+@media (min-width: 820px) {
+  .stats-columns {
+    gap: 8px;
+  }
+  .stats-columns small {
+    font-size: 12px;
+  }
+  .stats-columns:lang(hu, ru, uk):has(li:nth-child(12)) li:nth-child(2n) small {
+    visibility: visible;
+  }
+  .stats-spans li {
+    grid-template-columns: 180px minmax(0, 1fr) 160px;
+  }
+  .stats-spans div {
+    grid-area: 1 / 2;
+  }
+  .stats-spans span {
+    grid-column: 3;
+  }
+  .stats-week {
+    grid-template-columns: minmax(28px, max-content) repeat(24, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .stats-nerd {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stats-page > .stats-w7 {
+    grid-column: span 7;
+  }
+  .stats-page > .stats-w5 {
+    grid-column: span 5;
+  }
+  .stats-tiles,
+  .stats-albums {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

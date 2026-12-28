@@ -10,7 +10,7 @@ Thanks for helping. The hub is small on purpose: it relays messages between your
 
 ## Run it locally
 
-You need Node.js 20 or newer (CI uses the current release).
+You need Node.js 22.16 or newer (CI uses the current release).
 
 ```sh
 npm ci --ignore-scripts

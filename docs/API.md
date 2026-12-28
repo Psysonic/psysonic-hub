@@ -20,6 +20,8 @@ The web password is shown and changed at `/settings/password`, also for the web 
 
 Errors are JSON: `{"error": "<code>"}` with the usual status (400, 401, 403, 404, 409, 413, 429).
 
+The shared listening statistics under `/stats/` are for the web page and the Psysonic apps. They take the web login session or the device token, never the API tokens; see "Listening statistics" in [PROTOCOL.md](PROTOCOL.md).
+
 ## Read
 
 ### `GET /api/state[?room=<id>]`

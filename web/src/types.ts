@@ -14,7 +14,7 @@ export type ConnectionStatus =
   | 'wrongToken';
 export type LibraryTab = (typeof LIBRARY_TABS)[number];
 export type RemoteAlbumSort = (typeof ALBUM_SORTS)[number];
-export type Page = 'remote' | 'settings';
+export type Page = 'remote' | 'stats' | 'settings';
 /** A message for the page, translated where it is shown, so it follows a language change. */
 export interface Notice {
   key: string;
