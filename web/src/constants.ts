@@ -1,7 +1,6 @@
 // Every constant the web remote uses.
 
 export const STORAGE = {
-  deviceId: 'deviceId',
   token: 'token',
   locale: 'locale',
   libTab: 'libTab',

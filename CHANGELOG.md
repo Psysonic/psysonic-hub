@@ -12,6 +12,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Fixed
 
+- The web page can be open in several tabs of the same browser. They no longer disconnect each other every second.
 - Signing in to the web page works behind Traefik. Before, the page answered a correct password with "session ended", because Traefik announces the live connection as `wss` and the hub only accepted `https`.
 
 ## [0.5.1] - 2026-12-13
