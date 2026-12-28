@@ -31,6 +31,20 @@ const BACKUP_TYPE = 'application/vnd.sqlite3';
 // with the device token. That is how the Psysonic apps call this from their webview.
 const CORS: Headers = { 'access-control-allow-origin': '*' };
 
+/** Work files of a download or a restore, with what SQLite puts beside them. */
+const TEMP_NAME = /^stats-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(-journal|-wal|-shm)?$/;
+
+/** Deletes the work files a hub left behind that was stopped in the middle of a download or a restore. */
+function removeTempFiles(dataDir: string) {
+  try {
+    for (const entry of fs.readdirSync(dataDir, { withFileTypes: true })) {
+      if (entry.isFile() && TEMP_NAME.test(entry.name)) fs.rmSync(path.join(dataDir, entry.name), { force: true });
+    }
+  } catch (e) {
+    console.warn('[stats] old work files could not be deleted:', (e as Error).message);
+  }
+}
+
 const reply = (res: Res, status: number, body: unknown) => sendJson(res, status, body, CORS);
 
 /** Writes the request body to a file. Rejects when it is larger than a backup may be. */
@@ -49,6 +63,7 @@ function saveBody(req: Req, file: string) {
 export function createStats({ dataDir, auth, apps }: { dataDir: string; auth: ReturnType<typeof createAuth>; apps: ConnectedApps }) {
   const db = dataDir ? openStatsDb(dataDir) : null;
   const backups = db && createBackups({ db, dataDir });
+  if (db) removeTempFiles(dataDir);
 
   const backUpIfDue = () => void backups?.makeIfDue().catch((e) => console.error('[stats] backup failed:', e));
   backUpIfDue();
