@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Fixed
+
+- The Statistics page shows the covers of recently played tracks and of albums you have not played for a long time. Before, only the track playing now had one.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
