@@ -78,6 +78,7 @@ function Found({ job, busy, run, cancel }: { job: Job<'ready'>; busy: boolean; r
     ['stats.import.found', job.found],
     ['stats.import.known', job.known],
     ['stats.import.fresh', fresh],
+    ...(job.rejected ? [['stats.import.rejected', job.rejected] as const] : []),
   ] as const;
 
   return (

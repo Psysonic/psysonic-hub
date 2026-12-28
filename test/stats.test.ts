@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { createBackups, restoreFrom } from '../server/stats/backup.ts';
 import { epochOf, openStatsDb } from '../server/stats/database.ts';
@@ -164,7 +165,7 @@ const counted = (db) => db.prepare('SELECT device_id, entry_id, source FROM coun
   // Last.fm names the main artist only; an entry without a usable time is left out
   const rest = [...newest.slice(1), scrobble(0), scrobble(-600), scrobble(0, { startedAt: 0 })];
   steps('plays', { id: asked, plays: rest, total: 5, last: true });
-  assert.deepEqual(imports.status(), { state: 'ready', user: 'listener', device: 'Desktop', found: 5, known: 2 });
+  assert.deepEqual(imports.status(), { state: 'ready', user: 'listener', device: 'Desktop', found: 5, known: 2, rejected: 1 });
   assert.equal(steps('start').error, 'not_now');
 
   // a listen that arrives between check and yes is matched too
@@ -197,6 +198,29 @@ const counted = (db) => db.prepare('SELECT device_id, entry_id, source FROM coun
   steps('cancel');
   assert.deepEqual(imports.status(), { state: 'idle', problem: undefined, available: true });
   assert.equal(db.prepare('SELECT count(*) AS n FROM plays').get().n, 4);
+
+  // the same user name on another music server is another account; one of a server's addresses is enough
+  const [main, lan, other] = ['a', 'b', 'c'].map((c) => c.repeat(64));
+  const from = (serverKeys?: string[]) => {
+    steps('start');
+    return steps('claim', { id: asked, device: PC, user: 'listener', serverKeys }).before;
+  };
+  const unusable = [scrobble(20, { title: '' }), scrobble(10, { artist: '' })];
+  assert.equal(from([main, lan]), null);
+  steps('plays', { id: asked, plays: [scrobble(300), ...unusable] });
+  steps('plays', { id: asked, plays: [scrobble(300), ...unusable] }); // the answer was lost
+  assert.equal(from([lan]), T0 + 300 * 60_000);
+  steps('plays', { id: asked, plays: [scrobble(240), scrobble(5, { title: '' })], last: true });
+  const ready = imports.status();
+  assert.ok(ready.state === 'ready');
+  assert.deepEqual([ready.found, ready.rejected], [2, 3], 'each unusable entry counts once');
+  steps('cancel');
+  assert.equal(from([main]), null);
+  steps('plays', { id: asked, plays: [scrobble(300)] });
+  assert.equal(from([other]), null, 'nothing of the first server stays');
+  steps('plays', { id: asked, plays: [scrobble(200)] });
+  assert.equal(from(), null, 'an app that names no server cannot go on either');
+  steps('cancel');
 }
 {
   // Navidrome knows what Psysonic played and maybe what Last.fm has. Each play counts once, whatever comes first.
@@ -357,10 +381,10 @@ assert.deepEqual(sessions([]), { count: 0, longestSec: 0 });
 
 // ---- the nerd corner: single findings over all years ----
 {
-  const found = (db, device?: string) => JSON.parse(JSON.stringify(nerd(db, device, new Date('2026-06-15T12:00:00Z'))));
+  const found = async (db, device?: string) => JSON.parse(JSON.stringify(await nerd(db, device, new Date('2026-06-15T12:00:00Z'))));
   const at = (day: string, n = 0) => Date.parse(`${day}T12:00:00Z`) + n * 300_000;
   const run = (count: number, day: string, over: Partial<StatsPlay>) => Array.from({ length: count }, (_, n) => play({ startedAt: at(day, n), ...over }));
-  assert.deepEqual(found(openStatsDb(':memory:')), {});
+  assert.deepEqual((await found(openStatsDb(':memory:'))), {});
 
   const db = openStatsDb(':memory:');
   storePlays(db, PC, [
@@ -373,7 +397,7 @@ assert.deepEqual(sessions([]), { count: 0, longestSec: 0 });
     ...run(2, '2026-06-01', { artist: 'Band A', title: 'Three', album: 'Untagged' }),
     ...run(1, '2026-06-02', { artist: 'Band C', title: 'Four', album: 'Broken', year: 1000 }),
   ]);
-  assert.deepEqual(found(db), {
+  assert.deepEqual((await found(db)), {
     artistOfMonth: { artist: 'Band A', month: '2026-06', plays: 2 },
     yearCompared: { change: (4 * 180 + 4 * 30 + 4 * 180) / (3 * 180) - 1, previousYear: 2025 },
     race: { artist: 'Band B', since: '2026-03' },
@@ -389,38 +413,49 @@ assert.deepEqual(sessions([]), { count: 0, longestSec: 0 });
     discoveryAge: { years: 20 },
     eddington: 3,
   });
-  assert.deepEqual(found(db, PHONE.id), {});
+  assert.deepEqual((await found(db, PHONE.id)), {});
 
   // the whole reports behind them
   const now = new Date('2026-06-15T12:00:00Z');
-  const whole = (name: StatsNerdReport, from = db) => JSON.parse(JSON.stringify(nerdReport(from, name, undefined, now)));
-  assert.deepEqual(whole('artistOfMonth').map((m) => [m.month, m.artist, m.plays]), [
+  const whole = async (name: StatsNerdReport, from = db) => JSON.parse(JSON.stringify(await nerdReport(from, name, undefined, now)));
+  assert.deepEqual((await whole('artistOfMonth')).map((m) => [m.month, m.artist, m.plays]), [
     ['2026-06', 'Band A', 2], ['2026-03', 'Band B', 9], ['2025-12', 'Band A', 1], ['2025-06', 'Band A', 3], ['2024-01', 'Band A', 3],
   ]);
-  const compared = whole('yearCompared');
+  const compared = (await whole('yearCompared'));
   assert.deepEqual([compared.year, compared.now[2], compared.now[5], compared.before[5], compared.before[11]], [2026, 1020, 540, 540, 180]);
-  assert.deepEqual(whole('race'), [{ artist: 'Band A', since: '2024-01', to: '2026-03' }, { artist: 'Band B', since: '2026-03' }]);
-  assert.deepEqual(whole('lifeline').map((l) => l.artist), ['Band A', 'Band B']);
-  assert.deepEqual(whole('days'), [{ year: 2024, days: 1 }, { year: 2025, days: 2 }, { year: 2026, days: 5 }]);
-  assert.deepEqual(whole('everyYear'), [{ artist: 'Band A', plays: 9 }]);
-  assert.deepEqual(whole('binge').map((b) => [b.artist, b.plays]), [['Band B', 8], ['Band A', 3], ['Band C', 1]]);
-  assert.deepEqual(whole('loop').map((l) => [l.title, l.times]), [['Two', 9], ['One', 7]]);
-  assert.deepEqual(whole('comeback'), [{ artist: 'Band A', days: 517, back: '2025-06-10' }]);
-  assert.deepEqual(whole('clock').map((hours) => hours[12]), [4, 7, 4, 4, 0, 0, 0]);
-  assert.deepEqual(whole('skipped'), [{ title: 'Two', artist: 'Band B', skipped: 4, plays: 9 }]);
-  assert.deepEqual(whole('decade').map((d) => d.plays), [7, 0, 0, 0, 9]);
-  assert.deepEqual(whole('discoveryAge').map((a) => a.albums), [1, 0, 0, 0, 0, 1]);
-  assert.deepEqual(whole('numbers'), { next: 4, days: 2 });
+  assert.deepEqual((await whole('race')), [{ artist: 'Band A', since: '2024-01', to: '2026-03' }, { artist: 'Band B', since: '2026-03' }]);
+  assert.deepEqual((await whole('lifeline')).map((l) => l.artist), ['Band A', 'Band B']);
+  assert.deepEqual((await whole('days')), [{ year: 2024, days: 1 }, { year: 2025, days: 2 }, { year: 2026, days: 5 }]);
+  assert.deepEqual((await whole('everyYear')), [{ artist: 'Band A', plays: 9 }]);
+  assert.deepEqual((await whole('binge')).map((b) => [b.artist, b.plays]), [['Band B', 8], ['Band A', 3], ['Band C', 1]]);
+  assert.deepEqual((await whole('loop')).map((l) => [l.title, l.times]), [['Two', 9], ['One', 7]]);
+  assert.deepEqual((await whole('comeback')), [{ artist: 'Band A', days: 517, back: '2025-06-10' }]);
+  assert.deepEqual((await whole('clock')).map((hours) => hours[12]), [4, 7, 4, 4, 0, 0, 0]);
+  assert.deepEqual((await whole('skipped')), [{ title: 'Two', artist: 'Band B', skipped: 4, plays: 9 }]);
+  assert.deepEqual((await whole('decade')).map((d) => d.plays), [7, 0, 0, 0, 9]);
+  assert.deepEqual((await whole('discoveryAge')).map((a) => a.albums), [1, 0, 0, 0, 0, 1]);
+  assert.deepEqual((await whole('numbers')), { next: 4, days: 2 });
   const none = openStatsDb(':memory:');
-  assert.deepEqual([whole('days', none), whole('race', none), whole('numbers', none)], [[], [], { next: 1, days: 0 }]);
+  assert.deepEqual([(await whole('days', none)), (await whole('race', none)), (await whole('numbers', none))], [[], [], { next: 1, days: 0 }]);
 
   const many = openStatsDb(':memory:');
   const mixed = (count: number, artists: number, day: string) =>
     Array.from({ length: count }, (_, n) => play({ artist: `Band ${n % artists}`, startedAt: at(day, n) }));
   storePlays(many, PC, [...mixed(100, 20, '2026-01-05'), ...mixed(250, 30, '2026-02-05'), ...mixed(99, 60, '2026-03-05')]);
-  assert.deepEqual(found(many).curiosity, { month: '2026-02', artists: 30, months: [20, 30] });
-  assert.deepEqual(whole('curiosity', many), [{ month: '2026-01', artists: 20 }, { month: '2026-02', artists: 30 }]);
-  assert.equal(found(many).everyYear, undefined, 'one year says nothing about every year');
+  assert.deepEqual((await found(many)).curiosity, { month: '2026-02', artists: 30, months: [20, 30] });
+  assert.deepEqual((await whole('curiosity', many)), [{ month: '2026-01', artists: 20 }, { month: '2026-02', artists: 30 }]);
+  assert.equal((await found(many)).everyYear, undefined, 'one year says nothing about every year');
+
+  // A long history is read in pages, and the hub answers everything else in between. Many starts are the same here.
+  const long = openStatsDb(':memory:');
+  storePlays(long, PC, Array.from({ length: 2500 }, (_, n) => play({ artist: `Band ${n % 2}`, startedAt: at('2026-01-05') + Math.floor(n / 900) })));
+  let turns = 0;
+  const count = () => void (turns++, (ticking = setImmediate(count)));
+  let ticking = setImmediate(count);
+  const { binge, days } = await nerd(long);
+  clearImmediate(ticking);
+  assert.deepEqual([binge.plays, days.days], [1250, 1]);
+  assert.ok(turns >= 2, 'nothing else had its turn while the findings were worked out');
 }
 
 // ---- backups: once a day, seven stay, and a restored one brings everything back ----
@@ -443,7 +478,8 @@ process.once('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   const before = overview(db, {});
   const epoch = epochOf(db);
   storePlays(db, PC, [play({ id: 'x4', title: 'Later' })]);
-  assert.equal(restoreFrom(db, backups.fileOf('stats-2026-01-12.db')), 3);
+  const work = path.join(dir, 'work.tmp');
+  assert.deepEqual(await restoreFrom(db, backups.fileOf('stats-2026-01-12.db'), work), { plays: 3, rejected: 0 });
   assert.deepEqual(overview(db, {}), before);
   assert.equal(before.totals.plays, 2);
   assert.notEqual(epochOf(db), epoch, 'devices learn that the hub may miss listens');
@@ -452,8 +488,36 @@ process.once('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   // a file that is no backup changes nothing
   const junk = path.join(dir, 'junk.db');
   fs.writeFileSync(junk, 'not a database');
-  assert.throws(() => restoreFrom(db, junk));
+  await assert.rejects(restoreFrom(db, junk, work));
   assert.deepEqual(overview(db, {}), before);
+
+  // nor does one of a newer hub: its columns may mean something else
+  const file = path.join(dir, 'changed.db');
+  const change = (sql: string) => {
+    fs.copyFileSync(backups.fileOf('stats-2026-01-12.db'), file);
+    const copy = new DatabaseSync(file);
+    copy.exec(sql);
+    copy.close();
+  };
+  change('PRAGMA user_version = 2');
+  await assert.rejects(restoreFrom(db, file, work), /newer_backup/);
+  assert.deepEqual(overview(db, {}), before);
+
+  // what cannot be used is counted: a listen without a title, and one of a device the file does not know
+  change("UPDATE plays SET title = '' WHERE entry_id = 'x1'; UPDATE plays SET device_id = 'unknown' WHERE entry_id = 'x2'");
+  assert.deepEqual(await restoreFrom(db, file, work), { plays: 1, rejected: 2 });
+
+  // everything else goes on in the meantime, and the way back to fast queries is complete
+  storePlays(db, PC, Array.from({ length: 700 }, (_, n) => play({ id: `m${n}`, startedAt: T0 + n * 300_000 })));
+  await backups.makeToday(new Date(2026, 0, 13));
+  let turns = 0;
+  const count = () => void (turns++, (ticking = setImmediate(count)));
+  let ticking = setImmediate(count);
+  assert.equal((await restoreFrom(db, backups.fileOf('stats-2026-01-13.db'), work)).plays, 701);
+  clearImmediate(ticking);
+  assert.ok(turns >= 3, 'nothing else had its turn during the restore');
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name LIKE 'plays_%'").get().n, 6);
+  assert.equal(fs.existsSync(work), false);
   db.close();
 }
 
@@ -502,7 +566,7 @@ assert.deepEqual([emptied.plays, emptied.epoch, emptied.backups], [0, first.epoc
 const restored = await fetch(`http://127.0.0.1:${PORT}/stats/restore`, {
   method: 'POST', headers: { ...signedIn, 'content-type': 'application/vnd.sqlite3' }, body: file,
 });
-assert.deepEqual(await body(restored), { ok: true, plays: 2 });
+assert.deepEqual(await body(restored), { ok: true, plays: 2, rejected: 0 });
 assert.equal((await post('restore', { name: 'stats-2000-01-01.db' })).status, 404);
 await stop(srv);
 

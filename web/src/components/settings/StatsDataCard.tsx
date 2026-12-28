@@ -60,7 +60,7 @@ function NoticeLine({ notice }: { notice: Outcome }) {
 
   return (
     <p className={notice.failed ? 'msg' : 'sub'} role={notice.failed ? 'alert' : 'status'}>
-      {t(notice.key)}
+      {t(notice.key, notice.values ?? {})}
     </p>
   );
 }
@@ -80,6 +80,7 @@ function useBackupLine(madeAt: string | undefined): string {
 /** The stored listening data on the Settings page: download, restore and delete. */
 export function StatsDataCard({ onChanged }: { onChanged: () => void }) {
   const { t } = useTranslation();
+  const f = useFormats();
   const { status, reload } = useStatsStatus();
   const [open, setOpen] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,17 +89,32 @@ export function StatsDataCard({ onChanged }: { onChanged: () => void }) {
 
   if (!status?.available) return null;
 
-  const run = async (work: () => Promise<unknown>, done: string | null, failed: string) => {
+  /** `work` says what came of it; null = done, and nothing in the hub has changed. */
+  const run = async (work: () => Promise<Outcome | null>) => {
     setBusy(true);
     setNotice(null);
-    const ok = await work();
+    const outcome = await work();
     setBusy(false);
-    if (!ok) return setNotice({ key: failed, failed: true });
+    setNotice(outcome);
+    if (outcome?.failed) return;
     setOpen(null);
-    if (!done) return;
-    setNotice({ key: done });
+    if (!outcome) return;
     void reload();
     onChanged();
+  };
+
+  const failed: Outcome = { key: 'stats.data.failed', failed: true };
+
+  const restore = async (from: string | File): Promise<Outcome> => {
+    const answer = await restoreBackup(from);
+
+    if ('error' in answer) {
+      const newer = answer.error === 'newer_backup';
+      return { key: newer ? 'stats.data.restoreNewer' : 'stats.data.restoreFailed', failed: true };
+    }
+
+    if (!answer.rejected) return { key: 'stats.data.restored' };
+    return { key: 'stats.data.restoredPartly', values: { value: f.number(answer.rejected) } };
   };
 
   const show = (what: Panel | null) => {
@@ -114,7 +130,7 @@ export function StatsDataCard({ onChanged }: { onChanged: () => void }) {
         <DataButtons
           empty={!status.plays}
           busy={busy}
-          onDownload={() => void run(downloadBackup, null, 'stats.data.failed')}
+          onDownload={() => void run(async () => ((await downloadBackup()) ? null : failed))}
           onOpen={show}
         />
       )}
@@ -122,14 +138,14 @@ export function StatsDataCard({ onChanged }: { onChanged: () => void }) {
         <RestoreStats
           backups={status.backups}
           busy={busy}
-          onRestore={(from) => void run(() => restoreBackup(from), 'stats.data.restored', 'stats.data.restoreFailed')}
+          onRestore={(from) => void run(() => restore(from))}
           onCancel={() => show(null)}
         />
       )}
       {open === 'delete' && (
         <DeleteStats
           busy={busy}
-          onDelete={() => void run(deleteStats, 'stats.data.deleted', 'stats.data.failed')}
+          onDelete={() => void run(async () => ((await deleteStats()) ? { key: 'stats.data.deleted' } : failed))}
           onCancel={() => show(null)}
         />
       )}

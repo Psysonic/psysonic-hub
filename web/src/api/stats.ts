@@ -5,6 +5,7 @@ import type {
   StatsNerdReport,
   StatsNerdReports,
   StatsOverview,
+  StatsRestoreResult,
   StatsStatus,
 } from '../../../shared/stats.ts';
 import { pageAuthHeaders } from './pageAuth.ts';
@@ -57,13 +58,18 @@ export async function downloadBackup(): Promise<boolean> {
 }
 
 /** Puts back one of the hub's own backups (its name) or a downloaded one (the file). */
-export const restoreBackup = (from: string | File) =>
-  json<{ plays: number }>(
-    'restore',
+export async function restoreBackup(from: string | File): Promise<StatsRestoreResult | { error: string }> {
+  const init =
     typeof from === 'string'
-      ? { method: 'POST', body: JSON.stringify({ name: from }) }
-      : { method: 'POST', body: from, headers: { ...pageAuthHeaders(), 'content-type': BACKUP_TYPE } },
-  );
+      ? { body: JSON.stringify({ name: from }) }
+      : { body: from, headers: { ...pageAuthHeaders(), 'content-type': BACKUP_TYPE } };
+
+  try {
+    return (await (await ask('restore', { method: 'POST', ...init })).json()) as StatsRestoreResult | { error: string };
+  } catch {
+    return { error: 'unreachable' };
+  }
+}
 
 export const statsImport = () => json<StatsImports>('import');
 

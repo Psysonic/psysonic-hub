@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 export const STATS_FILE = 'stats.db';
 const SCHEMA_VERSION = 1;
@@ -43,35 +44,49 @@ const SCHEMA = `
 /** The title half of `track_key`, for sources that name the artists of a track differently. */
 export const TITLE_KEY = 'substr(track_key, instr(track_key, char(31)) + 1)';
 
+/** What makes a row of `plays` count: it stands for itself and is taken over. */
+export const COUNTS = "dup_of IS NULL AND source NOT LIKE '%-pending'";
+
 // Holds no data of its own, so it is brought up to date whenever the database is opened.
-const DERIVED = `
-  CREATE INDEX IF NOT EXISTS plays_day ON plays (day);
-  CREATE INDEX IF NOT EXISTS plays_track ON plays (track_key, started_at);
-  CREATE INDEX IF NOT EXISTS plays_title ON plays (${TITLE_KEY}, started_at);
-  CREATE INDEX IF NOT EXISTS plays_source ON plays (source, started_at, dup_of);
-  CREATE INDEX IF NOT EXISTS plays_dup ON plays (dup_of) WHERE dup_of IS NOT NULL;
+const INDEXES = {
+  plays_day: 'plays (day)',
+  plays_start: 'plays (started_at)',
+  plays_track: 'plays (track_key, started_at)',
+  plays_title: `plays (${TITLE_KEY}, started_at)`,
+  plays_source: 'plays (source, started_at, dup_of)',
+  plays_dup: 'plays (dup_of) WHERE dup_of IS NOT NULL',
+};
+const CREATE_INDEXES = Object.entries(INDEXES).map(([name, on]) => `CREATE INDEX IF NOT EXISTS ${name} ON ${on};`);
+const VIEW = `
   DROP VIEW IF EXISTS counted;
-  CREATE VIEW counted AS SELECT * FROM plays WHERE dup_of IS NULL AND source NOT LIKE '%-pending';
+  CREATE VIEW counted AS SELECT * FROM plays WHERE ${COUNTS};
 `;
 
 export type StatsDb = DatabaseSync;
 
+/** 0: none of ours. */
+const versionOf = (db: StatsDb) => Number(db.prepare('PRAGMA user_version').get()?.user_version);
+/** True when a newer hub wrote the file: this one cannot know what its tables mean. */
+export const isNewer = (db: StatsDb) => versionOf(db) > SCHEMA_VERSION;
+
 /** Opens the database and creates it on the first start. ':memory:' is for tests. */
-export function openStatsDb(dataDir: string): StatsDb {
-  const db = new DatabaseSync(dataDir === ':memory:' ? dataDir : path.join(dataDir, STATS_FILE), { timeout: 5000 });
-  const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
-  if (version > SCHEMA_VERSION) {
+export const openStatsDb = (dataDir: string): StatsDb =>
+  openStatsFile(dataDir === ':memory:' ? dataDir : path.join(dataDir, STATS_FILE));
+
+export function openStatsFile(file: string): StatsDb {
+  const db = new DatabaseSync(file, { timeout: 5000 });
+  if (isNewer(db)) {
     db.close();
-    throw new Error(`${STATS_FILE} was written by a newer version of the hub`);
+    throw new Error(`${path.basename(file)} was written by a newer version of the hub`);
   }
-  if (version === 0) {
+  if (versionOf(db) === 0) {
     inTransaction(db, () => {
       db.exec(SCHEMA);
       db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
       newEpoch(db);
     });
   }
-  inTransaction(db, () => db.exec(DERIVED));
+  inTransaction(db, () => db.exec(CREATE_INDEXES.join('') + VIEW));
   return db;
 }
 
@@ -88,6 +103,29 @@ export function inTransaction<T>(db: StatsDb, work: () => T): T {
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
+  }
+}
+
+/**
+ * Puts the listens of another database in the place of the stored ones, in a single step. The indexes would make it
+ * several times slower, so they are built afterwards, with a pause for everything else after each. Without them the
+ * hub is slower for a moment, not wrong, and the next start would make up for a missing one.
+ */
+export async function replaceWith(db: StatsDb, file: string) {
+  db.prepare('ATTACH ? AS restored').run(file);
+  db.exec('PRAGMA foreign_keys = OFF'); // `dup_of` is right as a whole, and checking it row by row needs an index
+  try {
+    inTransaction(db, () => {
+      db.exec(Object.keys(INDEXES).map((name) => `DROP INDEX IF EXISTS main.${name};`).join(''));
+      db.exec(`${FORGET_ALL} INSERT INTO devices SELECT * FROM restored.devices; INSERT INTO plays SELECT * FROM restored.plays;`);
+      newEpoch(db);
+    });
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON; DETACH restored');
+  }
+  for (const index of CREATE_INDEXES) {
+    await nextTurn();
+    db.exec(index);
   }
 }
 

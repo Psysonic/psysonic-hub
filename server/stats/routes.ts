@@ -7,10 +7,10 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import type { StatsImports, StatsStatus, StatsUploadResult } from '../../shared/stats.ts';
+import type { StatsImports, StatsRestoreResult, StatsStatus, StatsUploadResult } from '../../shared/stats.ts';
 import type { createAuth } from '../auth.ts';
 import { baseHeaders, type Headers, readJson, sendJson } from '../http.ts';
-import { createBackups, restoreFrom } from './backup.ts';
+import { createBackups, NEWER_BACKUP, restoreFrom } from './backup.ts';
 import { epochOf, FORGET_ALL, openStatsDb, type StatsDb } from './database.ts';
 import { type ConnectedApps, createImport } from './import.ts';
 import { cleanDevice, IMPORT_SOURCES, storePlays } from './plays.ts';
@@ -112,12 +112,12 @@ export function createStats({ dataDir, auth, apps }: { dataDir: string; auth: Re
       reply(res, 200, overview(db, { year, device: url.searchParams.get('device') || undefined }));
     };
 
-    routes['GET nerd'] = (_req, res, url) => reply(res, 200, nerd(db, url.searchParams.get('device') || undefined));
+    routes['GET nerd'] = async (_req, res, url) => reply(res, 200, await nerd(db, url.searchParams.get('device') || undefined));
 
-    routes['GET nerd/report'] = (_req, res, url) => {
+    routes['GET nerd/report'] = async (_req, res, url) => {
       const name = url.searchParams.get('name') ?? '';
       if (!isNerdReport(name)) return reply(res, 400, { error: 'bad_request' });
-      reply(res, 200, nerdReport(db, name, url.searchParams.get('device') || undefined));
+      reply(res, 200, await nerdReport(db, name, url.searchParams.get('device') || undefined));
     };
 
     const forYear = (report: (db: StatsDb, year: number) => unknown): Handler => (_req, res, url) => {
@@ -145,6 +145,21 @@ export function createStats({ dataDir, auth, apps }: { dataDir: string; auth: Re
     };
 
     // The body is either { "name": a stored backup } or a backup file itself.
+    let restoring = false;
+    async function restore(res: Res, file: string) {
+      restoring = true;
+      try {
+        const { plays, rejected } = await restoreFrom(db!, file, tempFile());
+        console.log(`[stats] restored a backup with ${plays} listens${rejected ? `, ${rejected} could not be used` : ''}`);
+        reply(res, 200, { ok: true, plays, rejected } satisfies StatsRestoreResult);
+      } catch (e) {
+        const reason = (e as Error).message;
+        console.warn('[stats] a backup could not be restored:', reason);
+        reply(res, 400, { error: reason === NEWER_BACKUP ? NEWER_BACKUP : 'not_a_backup' });
+      } finally {
+        restoring = false;
+      }
+    }
     routes['POST restore'] = async (req, res) => {
       const upload = !/^application\/json\b/i.test(String(req.headers['content-type'] || ''));
       const temp = upload ? tempFile() : null;
@@ -152,15 +167,8 @@ export function createStats({ dataDir, auth, apps }: { dataDir: string; auth: Re
         if (temp) await saveBody(req, temp);
         const file = temp ?? backups.fileOf((await readJson(req)).name);
         if (!file) return reply(res, 404, { error: 'no_such_backup' });
-        let plays: number;
-        try {
-          plays = restoreFrom(db, file);
-        } catch (e) {
-          console.warn('[stats] a backup could not be restored:', (e as Error).message);
-          return reply(res, 400, { error: 'not_a_backup' });
-        }
-        console.log(`[stats] restored a backup with ${plays} listens`);
-        reply(res, 200, { ok: true, plays });
+        if (restoring) return reply(res, 409, { error: 'restoring' });
+        await restore(res, file);
       } finally {
         if (temp) fs.rmSync(temp, { force: true });
       }
@@ -169,6 +177,7 @@ export function createStats({ dataDir, auth, apps }: { dataDir: string; auth: Re
     // Everything goes, the hub's own backups too. The epoch stays, so devices do not send their history again.
     routes['POST delete'] = async (req, res) => {
       if ((await readJson(req)).confirm !== true) return reply(res, 400, { error: 'confirm_required' });
+      if (restoring) return reply(res, 409, { error: 'restoring' }); // what is deleted now would come back
       db.exec(`BEGIN; ${FORGET_ALL} COMMIT; VACUUM;`);
       backups.removeAll();
       console.log('[stats] all listening data was deleted in the web page');

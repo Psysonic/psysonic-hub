@@ -1,7 +1,7 @@
 // What a report looks at: one year, on all devices or on one.
-import type { SQLInputValue } from 'node:sqlite';
+import type { SQLInputValue, StatementSync } from 'node:sqlite';
 
-import type { StatsDb } from '../database.ts';
+import { COUNTS, type StatsDb } from '../database.ts';
 
 export interface Scope {
   year: number;
@@ -21,8 +21,10 @@ export interface Query {
   untilYearEnd: string;
   /** The listens of all years. */
   ever: string;
+  /** The condition for a row of `plays` to be among the listens of all years. */
+  counts: string;
   /** Runs a query. `:from`, `:to`, `:device` and `:today` are filled in where the text uses them. */
-  all: <Row>(sql: string) => Row[];
+  all: <Row>(sql: string, more?: Record<string, SQLInputValue>) => Row[];
 }
 
 /**
@@ -36,14 +38,18 @@ export function createQuery(db: StatsDb, scope: Scope): Query {
   const values: Record<string, SQLInputValue> = {
     from: `${scope.year}-01-01`, to: `${scope.year}-12-31`, device: scope.device ?? '', today: scope.today,
   };
+  const prepared = new Map<string, StatementSync>();
   return {
     scope,
     inYear: `(SELECT * FROM ${source} AND day BETWEEN :from AND :to)`,
     untilYearEnd: `(SELECT * FROM ${source} AND day <= :to)`,
     ever: `(SELECT * FROM ${source})`,
-    all: <Row>(sql: string) => {
-      const used = Object.fromEntries(Object.entries(values).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));
-      return db.prepare(sql).all(used) as Row[];
+    counts: scope.device ? 'device_id = :device' : COUNTS,
+    all: <Row>(sql: string, more?: Record<string, SQLInputValue>) => {
+      const used = Object.fromEntries(Object.entries({ ...values, ...more }).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));
+      let statement = prepared.get(sql);
+      if (!statement) prepared.set(sql, (statement = db.prepare(sql)));
+      return statement.all(used) as Row[];
     },
   };
 }

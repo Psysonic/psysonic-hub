@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 
 import type { StatsImport, StatsImportProblem, StatsImportSource } from '../../shared/stats.ts';
+import { cleanServerKeys } from '../core.ts';
 import { inTransaction, type StatsDb } from './database.ts';
 import { cleanDevice, IMPORT_DEVICES, matchAgain, removeImport, takeIn } from './plays.ts';
 
@@ -28,8 +29,12 @@ type Answer = { ok: true; before?: number | null } | { error: 'import_gone' | 'n
 /** What outlives a restart; the entries themselves are in `plays`. */
 interface Stored {
   user: string;
+  /** The music server the account belongs to (docs/PROTOCOL.md "Server keys"); empty for a service there is only one of. */
+  serverKeys: string[];
   device: string;
   complete: boolean;
+  /** Entries nothing can be done with. */
+  rejected: number;
   /** Entries in the whole history, as far as the source said. */
   total?: number;
 }
@@ -40,7 +45,14 @@ interface Run {
   deviceId?: string;
   /** Entries that were here before this run went on. */
   before: number;
+  /** The rejected entries of this run, each once: a player sends a page again when the answer was lost. */
+  rejected: Set<string>;
+  rejectedBefore: number;
 }
+
+/** The same user name on another music server is another account. A server can have several addresses, one is enough. */
+const sameAccount = (job: Stored, user: string, serverKeys: string[]) =>
+  job.user === user && (job.serverKeys.length ? job.serverKeys.some((k) => serverKeys.includes(k)) : !serverKeys.length);
 
 /**
  * The app names an entry by its time and by the names as the source spells them. That text can be long, so the hub keeps
@@ -84,7 +96,7 @@ export function createImport(
     if (run && !run.deviceId && now() - run.heardAt > CLAIM_MS) stop('no_player');
     const job = stored();
     const pending = entries(pendingSource);
-    if (job?.complete) return { state: 'ready', user: job.user, device: job.device, found: pending.found, known: pending.known };
+    if (job?.complete) return { state: 'ready', user: job.user, device: job.device, found: pending.found, known: pending.known, rejected: job.rejected };
     if (job || run) {
       const running = !!run && (!run.deviceId || (apps.isConnected(run.deviceId) && now() - run.heardAt < SILENCE_MS));
       return {
@@ -107,7 +119,7 @@ export function createImport(
       const { state } = status();
       if (state === 'ready' || state === 'done') return { error: 'not_now' };
       stop();
-      run = { id: crypto.randomUUID(), heardAt: now(), before: 0 };
+      run = { id: crypto.randomUUID(), heardAt: now(), before: 0, rejected: new Set(), rejectedBefore: 0 };
       apps.ask({ t: 'stats-import', id: run.id, source });
       return { ok: true };
     },
@@ -142,17 +154,20 @@ export function createImport(
     },
 
     /** A player: "I can do it". The first one gets the job and learns up to where the history is already here. */
-    claim({ id, device: rawDevice, user }) {
+    claim({ id, device: rawDevice, user, serverKeys: rawKeys }) {
       const app = cleanDevice(rawDevice);
       if (!app || typeof user !== 'string' || !user || user.length > 200) return { error: 'bad_request' };
       if (run?.id !== id || !run || run.deviceId) return { error: 'import_gone' };
-      const job = stored();
+      const serverKeys = cleanServerKeys(rawKeys);
+      const earlier = stored();
+      const job = earlier && sameAccount(earlier, user, serverKeys) ? earlier : null;
+      const rejected = job?.rejected ?? 0;
       inTransaction(db, () => {
-        if (job && job.user !== user) dropPending(); // another account: what is here does not belong to it
-        store({ user, device: app.name, complete: false, total: job?.user === user ? job.total : undefined });
+        if (earlier && !job) dropPending(); // another account: what is here does not belong to it
+        store({ user, serverKeys, device: app.name, complete: false, rejected, total: job?.total });
       });
       const { found, oldest } = entries(pendingSource);
-      run = { ...run, deviceId: app.id, heardAt: now(), before: found };
+      run = { ...run, deviceId: app.id, heardAt: now(), before: found, rejectedBefore: rejected };
       return { ok: true, before: oldest };
     },
 
@@ -164,10 +179,10 @@ export function createImport(
       const job = stored()!;
       inTransaction(db, () => {
         const named = plays.map((p: unknown) => ({ ...(p as Body), id: shortId((p ?? {}) as Body) }));
-        takeIn(db, device, pendingSource, named, now());
+        takeIn(db, device, pendingSource, named, now(), (p) => current.rejected.add(String((p as Body).id)));
         // the source counts from where this run went on
         const whole = typeof total === 'number' && total >= 0 ? current.before + total : job.total;
-        store({ ...job, complete: last === true, total: whole });
+        store({ ...job, complete: last === true, total: whole, rejected: current.rejectedBefore + current.rejected.size });
       });
       current.heardAt = now();
       if (last === true) stop();

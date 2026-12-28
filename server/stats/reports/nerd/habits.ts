@@ -1,6 +1,6 @@
 import type { StatsNerdReports } from '../../../../shared/stats.ts';
 import { dayNumber, type Query } from '../scope.ts';
-import { groupBy, type Listen, monthOf, ranking, RANKS } from './listens.ts';
+import { type Collector, entryOf, monthOf, ranking, RANKS } from './listens.ts';
 
 const BINGE_DAYS = 7;
 const LOOP_MIN_TIMES = 3;
@@ -12,74 +12,80 @@ const SKIPPED_MIN_PLAYS = 5;
 const SKIPPED_MIN_TIMES = 3;
 
 /** The most listens of an artist within seven days. */
-export const binge = (artists: Listen[][]): StatsNerdReports['binge'] =>
-  ranking(
-    artists,
-    (own) => {
-      const days = own.map((l) => dayNumber(l.day));
-      let best = { artist: own[0].artist, plays: 0, lastDay: '' };
-      let from = 0;
-      own.forEach((l, i) => {
-        while (days[i] - days[from] >= BINGE_DAYS) from++;
-        const plays = i - from + 1;
-        if (plays > best.plays) best = { artist: l.artist, plays, lastDay: l.day };
-      });
-      return best;
+export function binge(): Collector<StatsNerdReports['binge']> {
+  const artists = new Map<string, { days: number[]; best: StatsNerdReports['binge'][number] }>();
+  return {
+    add({ artistKey, artist, day }) {
+      const own = entryOf(artists, artistKey, () => ({ days: [], best: { artist, plays: 0, lastDay: '' } }));
+      const today = dayNumber(day);
+      own.days.push(today);
+      const from = own.days.findIndex((d) => today - d < BINGE_DAYS);
+      if (from > 0) own.days.splice(0, from);
+      if (own.days.length > own.best.plays) own.best = { artist, plays: own.days.length, lastDay: day };
     },
-    (b) => b.plays,
-  );
+    result: () => ranking([...artists.values()].map((a) => a.best), (b) => b.plays),
+  };
+}
 
 /** The same track again and again, with nothing else in between. */
-export function loop(listens: Listen[]): StatsNerdReports['loop'] {
+export function loop(): Collector<StatsNerdReports['loop']> {
   const best = new Map<string, StatsNerdReports['loop'][number]>();
+  let previous = '';
   let times = 0;
-  listens.forEach((l, i) => {
-    times = l.trackKey === listens[i - 1]?.trackKey ? times + 1 : 1;
-    if (times >= LOOP_MIN_TIMES && times > (best.get(l.trackKey)?.times ?? 0)) {
-      best.set(l.trackKey, { title: l.title, artist: l.artist, times });
-    }
-  });
-  return [...best.values()].sort((a, b) => b.times - a.times).slice(0, RANKS);
+  return {
+    add({ trackKey, title, artist }) {
+      times = trackKey === previous ? times + 1 : 1;
+      previous = trackKey;
+      if (times >= LOOP_MIN_TIMES && times > (best.get(trackKey)?.times ?? 0)) best.set(trackKey, { title, artist, times });
+    },
+    result: () => ranking([...best.values()], (l) => l.times),
+  };
 }
 
 /** The longest time an artist was away before coming back. */
-export const comeback = (artists: Listen[][]): StatsNerdReports['comeback'] =>
-  ranking(
-    artists,
-    (own) => {
-      if (own.length < COMEBACK_MIN_PLAYS) return undefined;
-      let best: StatsNerdReports['comeback'][number] | undefined;
-      for (let i = 1; i < own.length; i++) {
-        if (own[i].day === own[i - 1].day) continue;
-        const days = dayNumber(own[i].day) - dayNumber(own[i - 1].day);
-        if (days >= COMEBACK_MIN_DAYS && days > (best?.days ?? 0)) best = { artist: own[i].artist, days, back: own[i].day };
-      }
-      return best;
+export function comeback(): Collector<StatsNerdReports['comeback']> {
+  type Own = { plays: number; lastDay: string; best?: StatsNerdReports['comeback'][number] };
+  const artists = new Map<string, Own>();
+  return {
+    add({ artistKey, artist, day }) {
+      const own = entryOf(artists, artistKey, (): Own => ({ plays: 0, lastDay: day }));
+      own.plays++;
+      if (own.lastDay === day) return;
+      const days = dayNumber(day) - dayNumber(own.lastDay);
+      own.lastDay = day;
+      if (days >= COMEBACK_MIN_DAYS && days > (own.best?.days ?? 0)) own.best = { artist, days, back: day };
     },
-    (c) => c.days,
-  );
+    result: () =>
+      ranking([...artists.values()].flatMap((a) => (a.best && a.plays >= COMEBACK_MIN_PLAYS ? [a.best] : [])), (c) => c.days),
+  };
+}
 
-export function clock({ ever, all }: Query): StatsNerdReports['clock'] {
+/** Listens per weekday (0 = Sunday) and hour. */
+export function clock(): Collector<StatsNerdReports['clock']> {
   const week = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
-  for (const r of all<{ weekday: number; hour: number; plays: number }>(
-    `SELECT CAST(strftime('%w', day) AS INTEGER) AS weekday, hour, count(*) AS plays FROM ${ever} GROUP BY weekday, hour`,
-  )) week[r.weekday][r.hour] = r.plays;
-  return week;
+  return {
+    add: ({ day, hour }) => void week[new Date(day).getUTCDay()][hour]++,
+    result: () => week,
+  };
 }
 
 /** Different artists per 100 listens, averaged over the month's full hundreds, so that busy months do not lose out. Every month, oldest first. */
-export function curiosity(listens: Listen[]): StatsNerdReports['curiosity'] {
-  const months: { month: string; artists: number }[] = [];
-  for (const [month, own] of groupBy(listens, (l) => monthOf(l.day))) {
-    const hundreds = Math.floor(own.length / CURIOSITY_LISTENS);
-    if (!hundreds) continue;
-    let artists = 0;
-    for (let i = 0; i < hundreds; i++) {
-      artists += new Set(own.slice(i * CURIOSITY_LISTENS, (i + 1) * CURIOSITY_LISTENS).map((l) => l.artistKey)).size;
-    }
-    months.push({ month, artists: Math.round(artists / hundreds) });
-  }
-  return months;
+export function curiosity(): Collector<StatsNerdReports['curiosity']> {
+  const months = new Map<string, { listens: number; current: Set<string>; artists: number }>();
+  return {
+    add({ day, artistKey }) {
+      const own = entryOf(months, monthOf(day), () => ({ listens: 0, current: new Set<string>(), artists: 0 }));
+      own.current.add(artistKey);
+      if (++own.listens % CURIOSITY_LISTENS) return;
+      own.artists += own.current.size;
+      own.current.clear();
+    },
+    result: () =>
+      [...months].flatMap(([month, { listens, artists }]) => {
+        const hundreds = Math.floor(listens / CURIOSITY_LISTENS);
+        return hundreds ? [{ month, artists: Math.round(artists / hundreds) }] : [];
+      }),
+  };
 }
 
 /** The tracks most often left before its half. An imported listen does not know how long the track ran. */

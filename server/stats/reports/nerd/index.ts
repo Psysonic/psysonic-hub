@@ -5,12 +5,10 @@ import type { StatsDb } from '../../database.ts';
 import { eddington } from '../records.ts';
 import { createQuery, type Query } from '../scope.ts';
 import { binge, clock, comeback, curiosity, CURIOSITY_MONTHS, loop, skipped } from './habits.ts';
-import { groupBy, listensOf } from './listens.ts';
+import { collect, type Collector, yearOf } from './listens.ts';
 import { decade, discoveryAge, discoveryAges } from './music.ts';
-import { artistOfMonth, daysPerYear, everyYear, lifeline, race, yearCompared, yearsByMonth } from './timeTravel.ts';
+import { artistOfMonth, daysPerYear, everyYear, lifeline, perDay, race, yearCompared, yearsByMonth } from './timeTravel.ts';
 
-const byArtist = (listens: ReturnType<typeof listensOf>) => [...groupBy(listens, (l) => l.artistKey).values()];
-const byDay = (listens: ReturnType<typeof listensOf>) => groupBy(listens, (l) => l.day);
 const queryFor = (db: StatsDb, device: string | undefined, now: Date) =>
   createQuery(db, { year: now.getFullYear(), device, today: now.toISOString().slice(0, 10) });
 const most = <T>(items: T[], valueOf: (item: T) => number) =>
@@ -33,65 +31,64 @@ function strongestDecade(decades: StatsNerdReports['decade']): StatsNerd['decade
   return best && { decade: best.decade, share: best.plays / plays.reduce((a, b) => a + b), decades: plays };
 }
 
-export function nerd(db: StatsDb, device?: string, now = new Date()): StatsNerd {
+export async function nerd(db: StatsDb, device?: string, now = new Date()): Promise<StatsNerd> {
   const q = queryFor(db, device, now);
-  const listens = listensOf(q);
-  if (!listens.length) return {};
-  const artists = byArtist(listens);
-  const days = byDay(listens);
-  const leader = race(listens).at(-1)!;
-  const [away] = comeback(artists);
-  const ages = discoveryAges(q);
-  const always = everyYear(listens, artists);
+  const found = await collect(q, {
+    artistOfMonth: artistOfMonth(), race: race(), lifeline: lifeline(), days: perDay(), everyYear: everyYear(), binge: binge(),
+    loop: loop(), comeback: comeback(), clock: clock(), curiosity: curiosity(), decade: decade(), ages: discoveryAges(),
+  });
+  const { days, ages } = found;
+  if (!days.size) return {};
+  const [firstDay] = days.keys();
+  const leader = found.race.at(-1)!;
+  const [away] = found.comeback;
   return {
-    artistOfMonth: artistOfMonth(listens)[0],
+    artistOfMonth: found.artistOfMonth[0],
     yearCompared: yearCompared(q),
     race: { artist: leader.artist, since: leader.since },
-    lifeline: lifeline(artists)[0],
-    days: { days: days.size, firstYear: Number(listens[0].day.slice(0, 4)) },
-    everyYear: always && { artists: always.length },
-    binge: binge(artists)[0],
-    loop: loop(listens)[0],
+    lifeline: found.lifeline[0],
+    days: { days: days.size, firstYear: yearOf(firstDay) },
+    everyYear: found.everyYear && { artists: found.everyYear.length },
+    binge: found.binge[0],
+    loop: found.loop[0],
     comeback: away && { artist: away.artist, days: away.days },
-    clock: busiestHour(clock(q)),
-    curiosity: mostCurious(curiosity(listens)),
+    clock: busiestHour(found.clock),
+    curiosity: mostCurious(found.curiosity),
     skipped: skipped(q)[0],
-    decade: strongestDecade(decade(q)),
+    decade: strongestDecade(found.decade),
     discoveryAge: ages.length ? { years: Math.round(ages.reduce((a, b) => a + b) / ages.length) } : undefined,
-    eddington: eddington([...days.values()].map((d) => d.length)),
+    eddington: eddington([...days.values()]),
   };
 }
 
-function toNextEddington(perDay: number[]): StatsNerdReports['numbers'] {
-  const next = eddington(perDay) + 1;
-  return { next, days: perDay.filter((plays) => plays >= next).length };
+function toNextEddington(plays: number[]): StatsNerdReports['numbers'] {
+  const next = eddington(plays) + 1;
+  return { next, days: plays.filter((n) => n >= next).length };
 }
 
-const REPORTS: { [R in StatsNerdReport]: (q: Query) => StatsNerdReports[R] } = {
-  artistOfMonth: (q) => artistOfMonth(listensOf(q)),
+/** The result of a single collector. */
+const only = async <T>(q: Query, collector: Collector<T>): Promise<T> => (await collect(q, { collector })).collector;
+
+const REPORTS: { [R in StatsNerdReport]: (q: Query) => StatsNerdReports[R] | Promise<StatsNerdReports[R]> } = {
+  artistOfMonth: (q) => only(q, artistOfMonth()),
   yearCompared: yearsByMonth,
-  race: (q) => race(listensOf(q)),
-  lifeline: (q) => lifeline(byArtist(listensOf(q))),
-  days: (q) => {
-    const days = [...byDay(listensOf(q)).keys()];
-    return days.length ? daysPerYear(days) : [];
-  },
-  everyYear: (q) => {
-    const listens = listensOf(q);
-    return everyYear(listens, byArtist(listens)) ?? [];
-  },
-  binge: (q) => binge(byArtist(listensOf(q))),
-  loop: (q) => loop(listensOf(q)),
-  comeback: (q) => comeback(byArtist(listensOf(q))),
-  clock,
-  curiosity: (q) => curiosity(listensOf(q)).slice(-CURIOSITY_MONTHS),
+  race: (q) => only(q, race()),
+  lifeline: (q) => only(q, lifeline()),
+  days: async (q) => daysPerYear([...(await only(q, perDay())).keys()]),
+  everyYear: async (q) => (await only(q, everyYear())) ?? [],
+  binge: (q) => only(q, binge()),
+  loop: (q) => only(q, loop()),
+  comeback: (q) => only(q, comeback()),
+  clock: (q) => only(q, clock()),
+  curiosity: async (q) => (await only(q, curiosity())).slice(-CURIOSITY_MONTHS),
   skipped,
-  decade,
-  discoveryAge: (q) => discoveryAge(discoveryAges(q)),
-  numbers: (q) => toNextEddington([...byDay(listensOf(q)).values()].map((d) => d.length)),
+  decade: (q) => only(q, decade()),
+  discoveryAge: async (q) => discoveryAge(await only(q, discoveryAges())),
+  numbers: async (q) => toNextEddington([...(await only(q, perDay())).values()]),
 };
 
 export const isNerdReport = (name: string): name is StatsNerdReport => Object.hasOwn(REPORTS, name);
 
-export const nerdReport = <R extends StatsNerdReport>(db: StatsDb, name: R, device?: string, now = new Date()): StatsNerdReports[R] =>
-  REPORTS[name](queryFor(db, device, now));
+export const nerdReport = async <R extends StatsNerdReport>(
+  db: StatsDb, name: R, device?: string, now = new Date(),
+): Promise<StatsNerdReports[R]> => REPORTS[name](queryFor(db, device, now));

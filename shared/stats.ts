@@ -50,6 +50,13 @@ export interface StatsBackupInfo {
   madeAt: string;
   bytes: number;
 }
+export interface StatsRestoreResult {
+  ok: true;
+  /** Listens the hub has now. */
+  plays: number;
+  /** Listens of the backup the hub cannot use. */
+  rejected: number;
+}
 export type StatsStatus =
   | { available: false }
   | {
@@ -97,6 +104,8 @@ export type StatsImport =
       found: number;
       /** Those the hub already has from Psysonic. */
       known: number;
+      /** Entries the hub cannot use (no title, impossible time ...). */
+      rejected: number;
     }
   | {
       state: 'done';

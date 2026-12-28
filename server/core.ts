@@ -85,7 +85,7 @@ const COVER_TYPES = new Map<string, (b: Buffer) => boolean>([
 ]);
 
 /** Opaque hashes of "music server + account" a device reports (see docs/PROTOCOL.md). */
-const cleanServerKeys = (v: unknown): string[] =>
+export const cleanServerKeys = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string' && /^[a-f0-9]{8,64}$/.test(k)).slice(0, 4) : [];
 const serversMatch = (a: string[] | undefined, b: string[] | undefined) => !a?.length || !b?.length || a.some((k) => b.includes(k)); // unknown = compatible
 

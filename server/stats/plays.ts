@@ -192,7 +192,7 @@ function prepareIntake(db: StatsDb) {
 }
 
 /** Stores a batch of listens. Sending the same ones again changes nothing. Runs inside the caller's transaction. */
-export function takeIn(db: StatsDb, device: StatsDevice, source: PlaySource, plays: unknown[], now = Date.now()) {
+export function takeIn(db: StatsDb, device: StatsDevice, source: PlaySource, plays: unknown[], now = Date.now(), onRejected?: (play: unknown) => void) {
   const add = prepareIntake(db);
   const out = { stored: 0, known: 0, rejected: 0 };
   db.prepare(
@@ -201,8 +201,10 @@ export function takeIn(db: StatsDb, device: StatsDevice, source: PlaySource, pla
   ).run({ id: device.id, name: device.name, kind: device.kind ?? null, now });
   for (const raw of plays) {
     const play = cleanPlay(raw, now);
-    if (!play) out.rejected++;
-    else if (add(device.id, source, play)) out.stored++;
+    if (!play) {
+      out.rejected++;
+      onRejected?.(raw);
+    } else if (add(device.id, source, play)) out.stored++;
     else out.known++;
   }
   return out;

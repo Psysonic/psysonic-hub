@@ -2,15 +2,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import type { StatsBackupInfo } from '../../shared/stats.ts';
-import { FORGET_ALL, inTransaction, newEpoch, type StatsDb } from './database.ts';
+import { inTransaction, isNewer, openStatsFile, replaceWith, type StatsDb } from './database.ts';
 import { cleanDevice, IMPORT_SOURCES, takeIn } from './plays.ts';
 
 const KEEP = 7;
 const BACKUP_HOUR = 4;
 const NAME = /^stats-\d{4}-\d{2}-\d{2}\.db$/;
-const RESTORE_CHUNK = 1000;
+/** The message of the error when a newer hub made the backup. */
+export const NEWER_BACKUP = 'newer_backup';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -73,37 +75,61 @@ const RESTORED = {
   genre: 'genre', year: 'year', coverArt: 'cover_art',
 };
 
+/** Where the listens of a backup can come from; what only waited for the user's yes is not part of it. */
+const RESTORED_SOURCES = ['psysonic', ...IMPORT_SOURCES] as const;
+/** Listens taken in at once; the hub answers everything else in between. */
+const RESTORE_CHUNK = 200;
+
+/** Fills an empty database with the listens of a backup. Returns how many listens it did not take in. */
+async function takeOver(from: StatsDb, to: StatsDb): Promise<number> {
+  const listens = RESTORED_SOURCES.map((s) => `'${s}'`).join(', ');
+  const inFile = Number(from.prepare(`SELECT count(*) AS n FROM plays WHERE source IN (${listens})`).get()?.n);
+  const devices = from.prepare('SELECT id, name, kind FROM devices').all().map(cleanDevice).filter((d) => d !== null);
+  const rows = from.prepare(
+    `SELECT n, ${Object.entries(RESTORED).map(([k, c]) => `${c} AS ${k}`).join(', ')} FROM plays
+     WHERE device_id = ? AND source = ? AND n > ? ORDER BY n LIMIT ${RESTORE_CHUNK}`,
+  );
+  let stored = 0;
+  // The devices first: an import is matched with what they reported.
+  for (const source of RESTORED_SOURCES) {
+    for (const device of devices) {
+      for (let last = 0; ;) {
+        const chunk = rows.all(device.id, source, last);
+        if (chunk.length) stored += inTransaction(to, () => takeIn(to, device, source, chunk)).stored;
+        if (chunk.length < RESTORE_CHUNK) break;
+        last = Number(chunk.at(-1)!.n);
+        await nextTurn();
+      }
+    }
+  }
+  return inFile - stored;
+}
+
 /**
  * Replaces every stored listen with those of a backup file. The rows are read and checked like listens a device
  * sends, so a damaged or foreign file cannot bring its own tables or triggers along. Throws when it is not a backup;
- * the stored listens then stay as they were. Returns how many listens it holds.
+ * the stored listens then stay as they were. The new ones are put together in `workFile`, piece by piece, and take the
+ * place of the old ones in a single step. What a device sends meanwhile it sends again: the epoch changes.
+ * Returns how many listens there are now, and how many of the backup could not be used.
  */
-export function restoreFrom(db: StatsDb, file: string): number {
+export async function restoreFrom(db: StatsDb, file: string, workFile: string): Promise<{ plays: number; rejected: number }> {
   const from = new DatabaseSync(file, { readOnly: true });
+  let work: StatsDb | undefined;
   try {
     from.exec('PRAGMA trusted_schema = OFF');
-    const devices = from.prepare('SELECT id, name, kind FROM devices').all().map(cleanDevice);
-    const rows = from.prepare(
-      `SELECT ${Object.entries(RESTORED).map(([k, c]) => `${c} AS ${k}`).join(', ')} FROM plays
-       WHERE device_id = ? AND source = ? ORDER BY n LIMIT ${RESTORE_CHUNK} OFFSET ?`,
-    );
-    return inTransaction(db, () => {
-      db.exec(FORGET_ALL);
-      let stored = 0;
-      for (const device of devices) {
-        for (const source of ['psysonic', ...IMPORT_SOURCES] as const) {
-          for (let at = 0; device; at += RESTORE_CHUNK) {
-            const chunk = rows.all(device.id, source, at);
-            if (chunk.length) stored += takeIn(db, device, source, chunk).stored;
-            if (chunk.length < RESTORE_CHUNK) break;
-          }
-        }
-      }
-      if (!stored) throw new Error('the backup holds no listens');
-      newEpoch(db);
-      return stored;
-    });
+    if (isNewer(from)) throw new Error(NEWER_BACKUP);
+    work = openStatsFile(workFile);
+    work.exec('PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF; PRAGMA cache_size = -16000'); // thrown away when anything goes wrong
+    const rejected = await takeOver(from, work);
+    const plays = Number(work.prepare('SELECT count(*) AS n FROM plays').get()?.n);
+    if (!plays) throw new Error('the backup holds no listens');
+    work.close();
+    work = undefined;
+    await replaceWith(db, workFile);
+    return { plays, rejected };
   } finally {
     from.close();
+    work?.close();
+    fs.rmSync(workFile, { force: true });
   }
 }
