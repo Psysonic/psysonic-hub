@@ -43,7 +43,7 @@
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "globals": "^17.14.0",
     "i18next": "^27.2.12",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "lucide-react": "^1.91.0",
     "prettier": "^3.10.2",
     "react": "^19.3.1",
